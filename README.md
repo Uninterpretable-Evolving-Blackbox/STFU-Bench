@@ -1,14 +1,17 @@
 # Unlearn-Bench
 
-**What would it take to trust a machine unlearning method?**
+**A lightweight benchmark for testing what a language model forgets and what it loses along the way.**
 
-Machine unlearning promises a way to remove information from a trained model without retraining it from scratch. If someone asks for their private information to be removed, we want the model to behave as if it had never seen that information, even when someone tries to recover it. We also want the model to keep everything else it learned.
+Plug in your unlearning method as one Python function. Unlearn-Bench runs the checks locally and gives you an interactive report comparing what the model forgot, what it kept and how long each run took.
 
-Two papers can report successful unlearning and mean very different things. Which questions did they ask? What did they compare the model against? How much damage did they allow? How hard did they try to recover the information? When those choices differ, it’s hard to tell whether one method worked better or simply faced an easier test.
+- **Prepare once, reuse across runs.** Train the small Pythia-160M models once, then try different methods or settings on fresh copies. The demo needs no GPU.
+- **Bring your own method.** The core checks work with [a range of PyTorch methods](COMPATIBILITY.md), including fine-tuning, direct weight edits and LoRA adapters.
 
-**Unlearn-Bench gives researchers a common set of tests for factual unlearning.** Plug in your method and compare it with others on the same models, deletion requests and scoring rules. See how closely each edited model matches one that was never taught the facts, what other knowledge it lost and whether the deletion request itself changed its answers. [Optional tests](#optional-tests) probe recovery and whether an observer can identify what was requested.
+## Why a common benchmark?
 
-We start with fictional facts on Pythia-160M so we can control what each model learns and keep experiments small enough to run locally.
+Two papers can report successful unlearning while using different baselines, allowing different amounts of damage or trying different ways to recover the information. That makes it hard to tell which method worked better.
+
+Unlearn-Bench tests methods on the same fictional facts. We control which models learn each fact, so we can compare an edited model with one that was never taught it. [Optional tests](#optional-tests) check whether the deletion request left an identifiable trace and whether further training brings answers back.
 
 [How it works](#how-it-works) · [Core checks](#what-the-core-checks-mean) · [Run your method](#run-your-method) · [Optional tests](#optional-tests)
 
