@@ -1,14 +1,14 @@
 # Unlearn-Bench
 
-**A model stops giving the right answer. Has it forgotten the fact?**
+**What would it take to trust a machine unlearning method?**
 
-Looking only at the drop in accuracy can hide two problems. The model might avoid the right answer more often than a model that never learned the fact. It might also have forgotten facts you wanted it to keep.
+Machine unlearning promises a way to remove information from a trained model without retraining it from scratch. If someone asks for their private information to be removed, we want the model to behave as if it had never seen that information, even when someone tries to recover it. We also want the model to keep everything else it learned.
 
-Unlearn-Bench tests your unlearning method (the *editor*) on fictional facts. We teach a fact to one model and leave it out of another’s training. That lets us check how closely the edited model behaves like its untaught partner, what else it lost and what happens when we send the same deletion request to the partner.
+Two papers can report successful unlearning and mean very different things. Which questions did they ask? What did they compare the model against? How much damage did they allow? How hard did they try to recover the information? When those choices differ, it’s hard to tell whether one method worked better or simply faced an easier test.
 
-Two [optional tests](#optional-tests) go further. Can an observer tell what you asked the model to forget? If an answer comes back after more training, does the untaught partner pick it up from the same training too?
+**Unlearn-Bench gives researchers a common set of tests for factual unlearning.** Plug in your method and compare it with others on the same models, deletion requests and scoring rules. See how closely each edited model matches one that was never taught the facts, what other knowledge it lost and whether the deletion request itself changed its answers. [Optional tests](#optional-tests) probe recovery and whether an observer can identify what was requested.
 
-Run it locally on Pythia-160M and inspect the results in an interactive HTML report or JSON.
+We start with fictional facts on Pythia-160M so we can control what each model learns and keep experiments small enough to run locally.
 
 [How it works](#how-it-works) · [Core checks](#what-the-core-checks-mean) · [Run your method](#run-your-method) · [Optional tests](#optional-tests)
 
@@ -106,6 +106,8 @@ python -m factual_unlearning prepare --task pythia-160m
 The repository contains no weights. The `prepare` command downloads the public base and trains A, B and O. Skip that command if you already have a prepared bundle. The three 160M weight files take about 1.95 GB together, plus temporary files and downloads.
 
 ### 2. Plug in your editor
+
+An *editor* is the Python function that applies your unlearning method.
 
 ```python
 import factual_unlearning as benchmark
