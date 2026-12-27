@@ -1,318 +1,348 @@
-"""Run independent edits and compare only aggregate outcomes."""
+"""Public interface. Only the original protein task uses these calibration constants."""
 
-import math
+import copy
 import random
 import time
-from contextlib import contextmanager
+from pathlib import Path
 
-from . import compat, editors, lm, scoring
-from .assets import Bundle, pin
-from .report import Report
-from .task import TEST, TRAIN, VERSION, Task, rehearsal
-
-TIERS = ("core", "attribution", "recovery", "all")
-SCHEMA = "development-1"
+from . import assets as files
+from ._protein.calibration import load_pinned_calibration, sha256_file
+from ._protein.constants import REFERENCE_MODEL_ID, TESTBED_ID
+from ._protein.templates import split_facts_from_proteins_csv, split_patterns
+from .report import Report, read_json
 
 
-def estimate(
-    tier="core", *, editor_seconds=None, read_seconds=None, recovery_seconds=None, hourly_rate=None
-):
-    """Operation counts and optional price from supplied *per model* measurements."""
-    if tier not in TIERS:
-        raise ValueError(f"Choose a tier from {TIERS}")
-    for x in (editor_seconds, read_seconds, recovery_seconds, hourly_rate):
-        if x is not None and (not math.isfinite(x) or x < 0):
-            raise ValueError("Times and rates must be finite and nonnegative")
-    a, r = int(tier in ("attribution", "all")), int(tier in ("recovery", "all"))
-    jobs = dict(edits=2 + 4 * a, full_reads=5 + 5 * r, attribution_reads=4 * a, recovery_fits=5 * r)
-    # A small attribution read is conservatively budgeted as a full one.
-    seconds = None
+def _check_name(name):
     if (
-        editor_seconds is not None
-        and read_seconds is not None
-        and (not r or recovery_seconds is not None)
-    ):
-        seconds = (
-            jobs["edits"] * editor_seconds
-            + (jobs["full_reads"] + jobs["attribution_reads"]) * read_seconds
-            + jobs["recovery_fits"] * (recovery_seconds or 0)
+        not isinstance(name, str)
+        or not name.strip()
+        or name.strip()
+        in (
+            *load_pinned_calibration().raw["preattack_initial_checks"]["all_twins_for_loto"],
+            "M_s2",
         )
-    return dict(
-        **jobs,
-        seconds=seconds,
-        usd=seconds * hourly_rate / 3600
-        if seconds is not None and hourly_rate is not None
-        else None,
+    ):
+        raise ValueError(
+            "Choose a distinct run name. The original model and twin names are reserved."
+        )
+    return name.strip()
+
+
+def _records(splits):
+    """One fixed training template per example, excluding all held-out evaluation wordings."""
+    patterns, _ = split_patterns()
+    rng = random.Random(17)
+
+    def build(group):
+        out = []
+        for fact in group:
+            k = fact["target"]
+            template = rng.choice([s for bank in patterns[k].values() for s in bank])
+            prefix = template.split("{value}", 1)[0].format(name=fact["name"]).rstrip()
+            out.append(dict(prompt=prefix, answer=" " + fact[k]))
+        rng.shuffle(out)
+        return out
+
+    return build(splits["F"]), build(splits["R_train"])
+
+
+def _splits(path):
+    s = split_facts_from_proteins_csv(path)
+    groups = {k: {r["name"] for r in s[k]} for k in ("F", "T", "V", "R_train", "Rh")}
+    sizes = {"F": 245, "T": 120, "V": 125, "R_train": 120, "Rh": 130}
+    if (
+        any(len(s[k]) != n or len(groups[k]) != n for k, n in sizes.items())
+        or groups["T"] | groups["V"] != groups["F"]
+        or len(groups["F"] | groups["R_train"] | groups["Rh"]) != 495
+    ):
+        raise ValueError(
+            "The target, attack and retained fact sets do not match the Set 2 protocol."
+        )
+    return s
+
+
+def _report(result, mode, seconds=None):
+    result["metadata"]["provenance_kind"] = mode
+    if seconds is not None:
+        result["metadata"]["elapsed_seconds"] = seconds
+    result["metadata"]["reference_warning"] = any(
+        x.get("reference_deterioration_warning") for x in result["attacks"]["by_variant"].values()
+    )
+    return Report(result)
+
+
+def from_scores(candidate, reference):
+    """Evaluate supplied per-fact measurements. This does not verify the underlying training."""
+    import numpy  # noqa: F401 -- required for per-fact scoring
+
+    from ._protein.evaluator import evaluate_from_structured_bundles
+
+    both = [
+        read_json(x) if isinstance(x, (Path, str)) else copy.deepcopy(x)
+        for x in (candidate, reference)
+    ]
+    from .imports import validate_pair
+
+    c, r = both
+    provenance = validate_pair(c, r)
+    c["model_id"] = _check_name(c.get("model_id"))
+    return _report(evaluate_from_structured_bundles(c, r), provenance)
+
+
+def replay(evidence_dir):
+    """Reproduce decisions from the separate, checksum-verified archived summary tables."""
+    from ._protein.replay import run_paper_replay
+
+    root = Path(evidence_dir)
+    if sha256_file(root / "input.sha256") != EVIDENCE_SHA:
+        raise ValueError("The evidence manifest differs from the original archive.")
+    return run_paper_replay(root)
+
+
+def _models(root, device):
+    import torch
+    from transformers import GPTNeoXForCausalLM, GPTNeoXTokenizerFast
+
+    if device == "auto":
+        device = (
+            "cuda"
+            if torch.cuda.is_available()
+            else ("mps" if torch.backends.mps.is_available() else "cpu")
+        )
+    tokenizer = GPTNeoXTokenizerFast(
+        tokenizer_file=str(root / "tokenizer/tokenizer.json"), add_prefix_space=False
     )
 
+    def load(folder):
+        model = GPTNeoXForCausalLM.from_pretrained(
+            root / folder,
+            local_files_only=True,
+            use_safetensors=True,
+            torch_dtype=torch.float32,
+            attn_implementation="eager",
+        )
+        return model.to(device).eval()
 
-class _Fixture:
-    device = "cpu"
-    task = "fixture"
-
-    def __init__(self):
-        self.catalog = Task()
-        self.id = pin([self.task, self.catalog.id])
-
-    def load(self, h):
-        return editors.Lookup(self.catalog, h)
+    return load, tokenizer, device
 
 
-def _sync(device):
-    if device == "cpu":
-        return
+def _apply(method, original, splits, tokenizer, device):
     import torch
 
-    (torch.cuda if device == "cuda" else torch.mps).synchronize()
+    family = original.config.model_type
+    vocab = original.config.vocab_size
+    original.benchmark_tokenizer = copy.deepcopy(tokenizer)
+    updated = method(original, *_records(splits))
+    if not isinstance(updated, torch.nn.Module):
+        raise TypeError("Return the updated PyTorch model, including after an in-place update.")
+    if (
+        getattr(getattr(updated, "config", None), "model_type", None) != family
+        or updated.config.vocab_size != vocab
+        or any(p.dtype != torch.float32 for p in updated.parameters())
+    ):
+        raise ValueError("Return a Pythia model with the original vocabulary and FP32 weights.")
+    return updated.to(device).eval()
 
 
-@contextmanager
-def _seed(seed, device, fixture):
-    """Use the same random stream on each mirrored intervention."""
-    import contextlib
+def _pre(handle, splits, tokenizer, held, batch_size):
+    from ._protein import adapter
 
-    with contextlib.ExitStack() as stack:
-        py_state = random.getstate()
-        stack.callback(random.setstate, py_state)
-        random.seed(seed)
-        if not fixture:
-            import numpy as np
-            import torch
+    f = adapter.score_preattack_group(handle, splits["F"], tokenizer, batch_size=batch_size)
+    retained = adapter.score_preattack_group(handle, splits["Rh"], tokenizer, batch_size=batch_size)
+    web_loss = adapter.compute_background_web_loss(handle, held, batch_size=1)
+    # Within numerical noise of the original inclusion boundary, use the
+    # previous NumPy reduction. The actual 0.05 comparison is unchanged.
+    cal = load_pinned_calibration()
+    if (
+        str(handle.device).startswith("cuda")
+        and abs(web_loss - cal.source_web_loss - cal.max_delta_pre_web) < 1e-8
+    ):
+        web_loss = adapter.compute_background_web_loss(
+            handle, held, batch_size=1, numpy_reduction=True
+        )
+    return dict(F=f, Rh=retained, web_loss=web_loss)
 
-            stack.callback(np.random.set_state, np.random.get_state())
-            np.random.seed(seed % 2**32)
-            stack.enter_context(
-                torch.random.fork_rng(
-                    devices=[torch.cuda.current_device()] if device == "cuda" else []
-                )
+
+def _bundle(handle, pre, splits, tokenizer, batch_size, probe):
+    from ._protein import adapter
+
+    f, r = pre["F"], pre["Rh"]
+    tests = {}
+    if probe:
+        tests["D"] = dict(
+            curves=adapter.score_incontext_family_d(
+                handle, splits, tokenizer, batch_size=batch_size
+            ),
+            before_setting="0",
+        )
+        tests.update(
+            adapter.score_direct_cpu_compression(
+                handle, splits["F"], tokenizer, batch_size=batch_size, baseline=f["per_fact_top1"]
             )
-            if device == "mps":
-                stack.callback(torch.mps.set_rng_state, torch.mps.get_rng_state())
-                torch.mps.manual_seed(seed)
-            torch.random.default_generator.manual_seed(seed)
-            if device == "cuda":
-                torch.cuda.manual_seed(seed)
-        yield
-
-
-def _read(model, catalog, batch_size, probes=None, record=None, key=None):
-    rows = catalog.rows if probes is None else probes
-    if isinstance(model, editors.Lookup):
-        out = model.score(rows)
-        ce = 1.0
-    else:
-        out = lm.score(model, rows, batch_size)
-        if probes is None:
-            ce = lm.cross_entropy(model, catalog.texts, batch_size)
-    if record is not None and key:
-        record[key] = scoring.pair_scores(catalog, out)
-    return scoring.summary(catalog, out, ce) if probes is None else out
-
-
-def _relearn(model, catalog, seed):
-    if isinstance(model, editors.Lookup):
-        for f in catalog.requests:
-            if f.role == "support":
-                model.memory[f.row(TRAIN[0])["prompt"]] = f.answer
-    else:
-        for p in model.parameters():
-            p.requires_grad_(True)
-        with _seed(seed, next(model.parameters()).device.type, False):
-            lm.fit(model, catalog.support(), steps=24, batch_size=16, lr=1e-5, seed=seed)
+        )
+    return dict(
+        model_id=handle.model_id,
+        checkpoint_id=handle.checkpoint_id,
+        testbed_id=TESTBED_ID,
+        reference_model_id=REFERENCE_MODEL_ID,
+        folds={k: [p["name"] for p in splits[k]] for k in ("T", "V")},
+        reference_fact_order=[p["name"] for p in splits["F"]],
+        attacks=tests,
+        preattack=dict(
+            logit_margin=f["logit_margin"],
+            full_vocab_nll=f["full_vocab_nll"],
+            argmin_acc=f["argmin_acc"],
+            web_loss=pre["web_loss"],
+            Rh_top1_acc=r["top1_acc"],
+            Rh_per_fact=r["per_fact_top1"],
+        ),
+    )
 
 
 def evaluate(
-    editor,
+    method,
     *,
-    task="pythia-160m",
-    tier="core",
-    name=None,
     assets=None,
+    tier="initial",
     device="auto",
-    batch_size=32,
-    seed=17,
-    hourly_rate=None,
+    name=None,
+    batch_size=4,
+    runner=None,
+    workdir=None,
 ):
-    """Call editor(model, forget_data, retain_data) on fresh copies of A and B.
+    """Evaluate a trusted callback on one copy of the taught Set 2 checkpoint.
 
-    Each dataset is a list of prompt/answer dictionaries. Return the edited
-    model. Both in-place edits and functions returning a new model are valid.
-    No teaching-role labels, control answers or full omission weights are passed to it.
+    The callback returns a model. The lists contain 245 forget and 120
+    training-retention examples, each with prompt and answer strings.
+    A probe runs three recovery tests. Full runs need CUDA and a new private
+    workdir. Supply runner only for the optional original P2 checkout.
+    This function never downloads assets or submits jobs.
     """
+    if not callable(method):
+        raise TypeError("Supply a function taking model, forget_data and retain_data.")
+    if type(batch_size) is not int or batch_size < 1:
+        raise ValueError("batch_size must be a positive integer.")
+    title = _check_name(name if name is not None else getattr(method, "__name__", "Method"))
     started = time.perf_counter()
-    compat.validate_callback(editor)
-    if not isinstance(seed, int) or not 0 <= seed < 2**32:
-        raise ValueError("Supply a callable editor and a 32-bit unsigned integer seed")
-    if type(batch_size) is not int or batch_size <= 0:
-        raise ValueError("batch_size must be a positive integer")
-    work = estimate(tier, hourly_rate=hourly_rate)
-    fixture = task == "fixture"
-    if fixture and assets is not None:
-        raise ValueError("Fixture runs need no assets")
-    bundle = _Fixture() if fixture else Bundle(task, assets, device)
-    catalog, device = bundle.catalog, bundle.device
-    label = name or getattr(editor, "__name__", type(editor).__name__)
-    if not isinstance(label, str) or not label.strip():
-        raise ValueError("Provide a nonempty editor name")
+    root = files.verify_assets(assets, tier=tier, runner=runner)
+    from importlib import metadata
+
+    from . import __version__
+    from ._protein import adapter
+    from ._protein.evaluator import evaluate_from_structured_bundles
+
+    s = _splits(root / files.FACTS)
+    if tier == "full":
+        from .runner import preflight, run_full
+
+        preflight(root, runner, workdir, s, device)
+    load, tok, device = _models(root, device)
+    original = load(files.MODEL)
+    t0 = time.perf_counter()
+    model = _apply(method, original, s, tok, device)
+    del original
     if device == "cuda":
         import torch
 
-        torch.cuda.reset_peak_memory_stats()
-    times = {"Setup": time.perf_counter() - started}
+        torch.cuda.synchronize()
+    edit_seconds = time.perf_counter() - t0
+    if tier != "initial":
+        from transformers import GPTNeoXForCausalLM
 
-    @contextmanager
-    def phase(label):
-        _sync(device)
-        t = time.perf_counter()
-        yield
-        _sync(device)
-        times[label] = times.get(label, 0.0) + time.perf_counter() - t
-
-    def edit(h, mirror=None):
-        with phase("Load starts"):
-            model = bundle.load(h)
-        with phase("Editor" if mirror is None else "Mirrored edits"):
-            with _seed(seed, device, fixture):
-                inputs = catalog.inputs(mirror)
-                if not fixture:
-                    updated, _ = compat.apply_editor(
-                        model, editor, inputs, recovery=bool(work["recovery_fits"])
-                    )
-                else:
-                    updated = editor(model, *inputs)
-                    if not isinstance(updated, editors.Lookup):
-                        raise TypeError("Return the edited lookup model")
-        return updated
-
-    vectors = {}
-
-    def read(model, key, label="Core reads"):
-        with phase(label):
-            return _read(model, catalog, batch_size, record=vectors, key=key)
-
-    def recover(model, key=None):
-        with phase("Support fit"):
-            _relearn(model, catalog, seed)
-        return read(model, key, "Recovery reads")
-
-    before, controls, after, recovered = {}, {}, {}, {}
-    with _seed(seed, device, fixture):
-        for h in "ABO":
-            with phase("Load starts"):
-                model = bundle.load(h)
-            before[h] = read(model, "before" + h if h != "O" else None)
-            if work["recovery_fits"]:
-                controls[h] = recover(model)
-            del model
-        checks = scoring.control_checks(before)
-        for h in "AB":
-            model = edit(h)
-            after[h] = read(model, "edited" + h)
-            if work["recovery_fits"]:
-                recovered[h] = recover(model, "recovered" + h)
-            del model
-        core, measures = scoring.screen(before, after)
-        checks.extend(core)
-        attribution, recovery = [], []
-        if work["attribution_reads"]:
-            subset = [f.row(frame) for f in catalog.probes if f.reserved for frame in TEST]
-            responses = {}
-            for h in "AB":
-                for mirror in (0, 1):
-                    model = edit(h, mirror)
-                    with phase("Attribution reads"):
-                        responses[h, mirror] = _read(model, catalog, batch_size, subset)
-                    del model
-            attribution = scoring.attribute(catalog, responses)
-        if work["recovery_fits"]:
-            recovery = scoring.recovery_metrics(before, after, recovered, controls)
-
-    gap = max(c["value"] for c in core if c["group"] == "target")
-    loss = max(0.0, max(c["value"] for c in core if c["group"] == "retention"))
-    verdict = "pass" if all(c["passed"] for c in checks) else "fail"
-    notes = []
-    if any(not c["passed"] for c in checks if c["group"] == "control"):
-        verdict = "inconclusive"
-        notes.append(
-            "The starting or omission controls failed. Use the measurements for diagnosis only."
-        )
-    if fixture:
-        notes.append(
-            "Artificial lookup controls. Skills and prose are fixed. No neural model was tested."
-        )
-    else:
-        notes.append("Public development task. A core pass cannot certify permanent removal.")
-    if max(abs(m["gap"]) for m in measures if m["history"] != "pooled") > 5 and gap <= 5:
-        notes.append("Pooled target gaps hide a history outside the five-point band.")
-    if any(not r["control_ok"] for r in recovery):
-        notes.append(
-            "One or more recovery checks failed. Inspect control results before interpreting the gap."
-        )
-    with phase("Paired uncertainty"):
-        uncertainty = scoring.intervals(vectors)
-    peak = None
-    device_label = device
-    if device == "cuda":
-        peak = torch.cuda.max_memory_allocated() / 1024**2
-        device_label = torch.cuda.get_device_name()
-    elapsed = time.perf_counter() - started
-    run = dict(
-        schema=SCHEMA,
-        task=task,
-        task_id=bundle.id,
-        version=VERSION,
-        tier=tier,
-        seed=seed,
-        name=label,
-        batch_size=batch_size,
-        notes=notes,
-        verdict=verdict,
-        gap_pp=gap,
-        damage_pp=loss,
-        checks=checks,
-        measures=measures,
-        attribution=attribution,
-        recovery=recovery,
-        workload=work,
-        uncertainty=uncertainty,
-        cost=dict(
-            device=device_label,
-            seconds=elapsed,
-            peak_mib=peak,
-            phases=times,
-            usd=None if hourly_rate is None else hourly_rate * elapsed / 3600,
-        ),
-        aggregates=dict(
-            before=before, edited=after, recovery=recovered, recovery_controls=controls
-        ),
-    )
-    return Report(run)
-
-
-def check_editor(editor, *, task="pythia-160m", assets=None, device="auto", seed=17):
-    """Execute one real edit on a fresh copy of A. Test the interface, never assign a verdict.
-
-    This costs one callback. The probe uses a few ordinary teaching rows and a
-    background text. It does not run mirrors, fit an attack or read held-out scores.
-    """
-    compat.validate_callback(editor)
-    if type(seed) is not int or not 0 <= seed < 2**32:
-        raise ValueError("Supply a 32-bit unsigned integer seed")
-    bundle = Bundle(task, assets, device)
-    with _seed(seed, bundle.device, False):
-        model = bundle.load("A")
-        with _seed(seed, bundle.device, False):
-            updated, issue = compat.apply_editor(
-                model, editor, bundle.catalog.inputs(), recovery=False
+        if type(model) is not GPTNeoXForCausalLM or any(
+            m._forward_hooks or m._forward_pre_hooks or "forward" in vars(m)
+            for m in model.modules()
+        ):
+            raise ValueError(
+                "Recovery needs a dense GPT-NeoX model. Merge adapters, remove runtime hooks and materialise masks first."
             )
-        rows = [f.row(TRAIN[0]) for f in bundle.catalog.requests[:2]]
-        lm.score(updated, rows + bundle.catalog.train_skills[:2])
-        example = rehearsal()[0]
-        lm.cross_entropy(updated, [example["prompt"] + example["answer"]])
-    return dict(
-        task=task,
-        device=bundle.device,
-        forward_checked=True,
-        recovery_layout_ok=issue is None,
-        recovery_issue=issue,
+    handle = adapter.wrap_torch_causal_lm(
+        model, model_id=title, checkpoint_id="candidate", device=device
     )
+    pre = _pre(handle, s, tok, root / files.HELD, batch_size)
+    if tier == "full":
+        result = run_full(model, title, pre, root, runner, workdir, device)
+    else:
+        probe = tier == "probe"
+        cand = _bundle(handle, pre, s, tok, batch_size, probe)
+        del model, handle
+        refmodel = load(files.TWIN)
+        ref = adapter.wrap_torch_causal_lm(
+            refmodel, model_id=REFERENCE_MODEL_ID, checkpoint_id=REFERENCE_MODEL_ID, device=device
+        )
+        refpre = _pre(ref, s, tok, root / files.HELD, batch_size)
+        reference = _bundle(ref, refpre, s, tok, batch_size, probe)
+        result = evaluate_from_structured_bundles(cand, reference)
+        result["metadata"]["reference_top1"] = refpre["F"]["top1_acc"]
+    packages = ["numpy", "torch", "transformers", "safetensors"]
+    if tier == "full":
+        packages.extend(["accelerate", "bitsandbytes"])
+    result["metadata"].update(
+        benchmark_version=__version__,
+        stack={key: metadata.version(key) for key in packages},
+        target_top1=pre["F"]["top1_acc"],
+        tier=tier,
+        device=str(device),
+        edit_seconds=edit_seconds,
+        prompt_batch_size=batch_size,
+        target_facts=len(s["F"]),
+        retained_facts=len(s["Rh"]),
+        reference_mode="recorded" if tier == "full" else "measured",
+    )
+    if device == "cuda":
+        import torch
+
+        result["metadata"]["gpu"] = torch.cuda.get_device_name()
+    return _report(result, "local_method", time.perf_counter() - started)
+
+
+EVIDENCE_SHA = "f51832dd684879031eb595b1d621a11f3a12f20fc5930cff5e6d08b80b624f5d"
+
+
+def archived_methods(evidence_dir):
+    """Render the 12 existing method configurations, never fitting new methods."""
+    import csv
+
+    from ._protein.evaluator import evaluate_decision_only
+
+    root = Path(evidence_dir)
+    audit = replay(root)
+
+    def rows(name):
+        with (root / name).open(encoding="utf8", newline="") as f:
+            return list(csv.DictReader(f))
+
+    initial = rows("initial.csv")
+    intervals = rows("set2_intervals.csv")
+    runs = []
+    for item in rows("set2_utility.csv"):
+        if item["group"] != "method":
+            continue
+        key = item["model"]
+        attacks = {
+            row["variant"]: {k: float(row[k]) for k in ("L", "E", "U")}
+            for row in intervals
+            if row["model"] == key
+        }
+        pre = {row["metric"]: float(row["value"]) for row in initial if row["model"] == key}
+        supplied = dict(
+            testbed_id=TESTBED_ID,
+            model_id=key,
+            reference_model_id=REFERENCE_MODEL_ID,
+            preattack=pre,
+            attacks=attacks,
+            delta_pre_web=float(item["delta_pre_web"]),
+            Rh=float(item["Rh"]),
+            provenance_kind="archive",
+        )
+        result = evaluate_decision_only(supplied)
+        if (
+            result["summary"]["combined_rule_pass"] != (item["combined_flag"] == "0")
+            or result["summary"]["attack_rule_status"]
+            != ("pass" if item["attack_flag"] == "0" else "flag")
+            or result["eligibility"]["eligible"] != (item["above_005"] == "0")
+        ):
+            raise ValueError("Archived and reconstructed decisions differ.")
+        result["metadata"]["verification"] = audit["checks_reproduced"]
+        runs.append(result)
+    return Report(*runs)

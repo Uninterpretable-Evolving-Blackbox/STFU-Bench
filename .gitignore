@@ -19,3 +19,13 @@ dist/
 *.onnx
 /*.html
 /*.json
+
+*-work/
+att/
+facts_set2_sealed/
+vendor_src/
+/data/
+/models/
+preattack.json
+reference.json
+attacks/

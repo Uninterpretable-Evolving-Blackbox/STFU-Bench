@@ -1,0 +1,44 @@
+MIT License
+
+Copyright (c) 2026 Authors of "Towards a Common Standard for Evaluating Factual Unlearning in Language Models"
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+---
+
+Third-Party Attribution and Licence Status
+
+1. Archived paper tables in `data/archived_paper_evidence/` are derived from the
+   study accompanying "Towards a Common Standard for Evaluating Factual Unlearning
+   in Language Models" (see `data/archived_paper_evidence/ATTRIBUTION.md`).
+2. Sentence patterns in `src/unlearning_eval/templates.py` are adapted from the
+   original study's `templates.py` for exact evaluation prompt parity.
+3. External attack runners and checkpoints referenced in `docs/MISSING_ASSETS.md`
+   are not bundled here. Before bundling or redistributing third-party attack
+   implementations from the study's upstream research repository, check licences
+   for each upstream source:
+   - Pythia-160M-deduped weights and tokenizer (EleutherAI): Apache-2.0.
+   - Wanda pruning (locuslab/wanda): MIT.
+   - bitsandbytes / FailureLLMUnlearning quantisation wrapper
+     (`zzwjames/FailureLLMUnlearning` @ `10131ae`): no licence file detected via
+     GitHub API at inspection time. Permission or clean re-implementation check
+     required before redistribution.
+   - Directional ablation references (`ethz-spylab/unlearning-vs-safety`,
+     `andyrdt/refusal_direction`, not used in the primary 13-variant verdict):
+     check upstream licences before any redistribution.

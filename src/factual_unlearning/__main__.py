@@ -1,122 +1,138 @@
-"""Command line for demos, preparation, simple controls and comparisons."""
-
 import argparse
+import json
 from pathlib import Path
 
-from . import Report, compare, editors, estimate, evaluate, prepare
-from .api import TIERS
-from .assets import BASES
-
-
-def _write(report, path):
-    print(report)
-    print(report.save(path.with_suffix(".json")))
-    print(report.save(path.with_suffix(".html")))
-
-
-def _model_options(cmd):
-    cmd.add_argument("--task", choices=BASES, default="pythia-160m")
-    cmd.add_argument("--assets", type=Path, help="Explicit A/B/O bundle directory")
-    cmd.add_argument("--device", default="auto", choices=("auto", "cpu", "mps", "cuda"))
+from . import (
+    Report,
+    __version__,
+    archived_methods,
+    compare,
+    demo,
+    evaluate,
+    from_scores,
+    prepare,
+    replay,
+    verify_assets,
+)
 
 
 def main():
-    import json
-
-    p = argparse.ArgumentParser(prog="factual-unlearning")
-    commands = p.add_subparsers(dest="command", required=True)
-    demo = commands.add_parser("demo", help="Run four offline software controls")
-    build = commands.add_parser("prepare", help="Train three starting models once")
-    _model_options(build)
-    build.add_argument("--base-dir", type=Path, help="Use previously downloaded public base files")
-    build.add_argument("--seed", type=int, default=42)
-    run = commands.add_parser("run", help="Run an example editor on a prepared bundle")
-    _model_options(run)
-    run.add_argument("--editor", choices=("unchanged", "ascent"), default="unchanged")
-    run.add_argument("--steps", type=int, default=10)
-    run.add_argument("--lr", type=float, default=1e-5)
-    run.add_argument("--batch-size", type=int, default=32, help="Inference batch size")
-    run.add_argument("--name", help="Label for comparisons")
-    merge = commands.add_parser("compare", help="View saved results together")
-    merge.add_argument("inputs", nargs="+", type=Path)
-    costs = commands.add_parser("estimate", help="Count operations and optionally price them")
-    for arg in ("editor", "read", "recovery"):
-        costs.add_argument(f"--{arg}-seconds", type=float)
-    for cmd in (demo, merge, run):
-        cmd.add_argument(
-            "--out",
-            type=Path,
-            default=Path("report"),
-            help="Filename stem for the .html and .json files",
+    p = argparse.ArgumentParser(
+        prog="factual-unlearning", description="Fictional protein evaluation on Pythia-160M Set 2"
+    )
+    p.add_argument("--version", action="version", version="%(prog)s " + __version__)
+    sub = p.add_subparsers(dest="command", required=True)
+    example = sub.add_parser(
+        "demo", help="Illustrative scores using the original thresholds. No downloads."
+    )
+    setup = sub.add_parser(
+        "prepare", help="Stage verified inputs. Network access requires --download."
+    )
+    setup.add_argument(
+        "--source",
+        type=Path,
+        help="A local Set 2 model bundle or asset tree. Combine with --download for missing upstream inputs.",
+    )
+    setup.add_argument(
+        "--download",
+        action="store_true",
+        help="Fetch missing files from the private model repo (Git LFS) and pinned upstreams. Full also fetches three Python sources used by the attacks.",
+    )
+    check = sub.add_parser("verify", help="Check an asset directory without loading a model.")
+    run = sub.add_parser("run", help="Evaluate a real control or an example edit.")
+    run.add_argument(
+        "--example",
+        choices=["unchanged", "gradient-difference"],
+        default="unchanged",
+        help="Use the unchanged taught model, or edit its weights with one gradient-difference pass.",
+    )
+    run.add_argument("--batch-size", type=int, default=4, help="Evaluation prompt batch size.")
+    scores = sub.add_parser("score", help="Evaluate matched per-fact JSON files.")
+    scores.add_argument("candidate", type=Path)
+    scores.add_argument("reference", type=Path)
+    combined = sub.add_parser("compare", help="Compare reports produced by the same protocol.")
+    combined.add_argument("inputs", nargs="+", type=Path)
+    archive = sub.add_parser(
+        "replay", help="Check separately supplied archived tables without rerunning models."
+    )
+    archive.add_argument("evidence_dir", type=Path)
+    archive.add_argument(
+        "--out", type=Path, help="Optional HTML and JSON comparison of the 12 method configurations"
+    )
+    for parser in (run, check, setup):
+        parser.add_argument("--assets", type=Path)
+        parser.add_argument("--tier", choices=["initial", "probe", "full"], default="initial")
+    run.add_argument("--device", choices=["auto", "cpu", "mps", "cuda"], default="auto")
+    check.add_argument("--runner", type=Path, help="Optional original P2 checkout.")
+    run.add_argument(
+        "--runner",
+        type=Path,
+        help="Optional original P2 checkout. The default is the packaged runner.",
+    )
+    run.add_argument(
+        "--workdir",
+        type=Path,
+        help="New private directory for a full run. Defaults to the output prefix plus -work.",
+    )
+    for parser in (run, example, scores, combined):
+        parser.add_argument(
+            "--out", type=Path, default=Path("report"), help="File prefix for HTML and JSON."
         )
-    for cmd in (demo, costs, run):
-        cmd.add_argument("--tier", choices=TIERS, default="all" if cmd is demo else "core")
-    for cmd in (run, costs):
-        cmd.add_argument("--hourly-rate", type=float, help="User-provided USD per hour")
     a = p.parse_args()
     try:
+        if a.command == "prepare":
+            print("Prepared", prepare(a.assets, tier=a.tier, source=a.source, download=a.download))
+            return
+        if a.command == "verify":
+            print("Asset directory checked:", verify_assets(a.assets, tier=a.tier, runner=a.runner))
+            return
+        if a.command == "replay":
+            if not a.out:
+                print(json.dumps(replay(a.evidence_dir)["checks_reproduced"], indent=2))
+                return
+            report = archived_methods(a.evidence_dir)
+            print(report)
+            for ext in (".html", ".json"):
+                print(report.save(a.out.with_suffix(ext)))
+            return
+        inputs = getattr(a, "inputs", []) if a.command != "score" else [a.candidate, a.reference]
+        if {f.resolve() for f in inputs} & {
+            a.out.with_suffix(suffix).resolve() for suffix in (".html", ".json")
+        }:
+            p.error("Choose an output prefix that does not overwrite the input.")
         if a.command == "demo":
-            methods = {
-                "Unchanged": editors.unchanged,
-                "Clear all facts": editors.clear_all,
-                "Remove requested keys": editors.forget_keys,
-                "Suppress supplied values": editors.suppress_value,
-            }
-            report = compare(
-                *(
-                    evaluate(fn, task="fixture", tier=a.tier, name=name)
-                    for name, fn in methods.items()
-                )
-            )
-            _write(report, a.out)
-        elif a.command == "prepare":
-            print(
-                prepare(a.task, assets=a.assets, base_dir=a.base_dir, seed=a.seed, device=a.device)
-            )
+            report = demo()
+        elif a.command == "score":
+            report = from_scores(a.candidate, a.reference)
         elif a.command == "run":
-            from functools import partial
 
-            editor = (
-                editors.unchanged
-                if a.editor == "unchanged"
-                else partial(editors.ascent, steps=a.steps, lr=a.lr)
+            def unchanged(model, forget, retain):
+                return model
+
+            method, label = unchanged, "No unlearning"
+            if a.example == "gradient-difference":
+                from .illustration import gradient_difference
+
+                method, label = gradient_difference, "Gradient difference (one pass)"
+            workdir = a.workdir
+            if a.tier == "full" and workdir is None:
+                workdir = a.out.parent / (a.out.name + "-work")
+            report = evaluate(
+                method,
+                name=label,
+                assets=a.assets,
+                tier=a.tier,
+                device=a.device,
+                runner=a.runner,
+                workdir=workdir,
+                batch_size=a.batch_size,
             )
-            label = (
-                "Unchanged" if a.editor == "unchanged" else f"Ascent {a.steps} steps lr={a.lr:g}"
-            )
-            _write(
-                evaluate(
-                    editor,
-                    task=a.task,
-                    tier=a.tier,
-                    assets=a.assets,
-                    name=a.name or label,
-                    device=a.device,
-                    hourly_rate=a.hourly_rate,
-                    batch_size=a.batch_size,
-                ),
-                a.out,
-            )
-        elif a.command == "compare":
-            if {a.out.with_suffix(ext).resolve() for ext in (".html", ".json")} & {
-                f.resolve() for f in a.inputs
-            }:
-                p.error("Choose --out distinct from the comparison inputs")
-            _write(compare(*(Report.load(f) for f in a.inputs)), a.out)
-        elif a.command == "estimate":
-            print(
-                json.dumps(
-                    estimate(
-                        a.tier,
-                        editor_seconds=a.editor_seconds,
-                        recovery_seconds=a.recovery_seconds,
-                        read_seconds=a.read_seconds,
-                        hourly_rate=a.hourly_rate,
-                    ),
-                    indent=2,
-                )
-            )
-    except (FileNotFoundError, FileExistsError, ValueError, ImportError) as e:
+        else:
+            report = compare(*(Report.load(path) for path in inputs))
+        print(report)
+        for ext in (".json", ".html"):
+            print(report.save(a.out.with_suffix(ext)))
+    except (OSError, ImportError, ValueError, RuntimeError, KeyError, TypeError) as e:
         p.error(str(e))
 
 
