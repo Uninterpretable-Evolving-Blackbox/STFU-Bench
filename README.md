@@ -1,8 +1,12 @@
 # Unlearn-Bench
 
-**Unlearn-Bench tests whether a language model asked to forget a fact answers like a model that was never taught it.** It also measures what else the model lost and can test whether further training brings the answer back.
+Machine unlearning could help protect private information, remove copyrighted material and reduce dangerous model capabilities. Before we can rely on it in practice, we need to know when a method works, what else it damages and how easily someone can recover information the model supposedly forgot.
 
-Plug in your method as one Python function. Run it locally and get an interactive report showing which checks passed, which failed and by how much.
+Answering those questions can take more work than implementing the method itself. Researchers need to train models with and without the information, design ways to recover it and check that the tests can tell genuine progress from a model getting worse at everything.
+
+**Unlearn-Bench brings lessons from existing unlearning research and our own experiments into one toolkit for evaluating factual unlearning.** Plug in your method as a single Python function. The benchmark runs the experiments locally and gives you an interactive report on forgetting and preservation, with optional tests for information leakage and recovery.
+
+To keep repeated evaluations inexpensive, we use fictional facts and small Pythia-160M models. Prepare them once and reuse them across [compatible PyTorch methods](COMPATIBILITY.md), including fine-tuning, direct weight edits and LoRA adapters.
 
 ## How do we know what forgetting should look like?
 
@@ -16,8 +20,6 @@ We teach two models 96 fictional facts in common. For another 144 facts, we teac
 - **Try to recover the facts (optional).** Train on other facts and see whether the answers return. Give the same training to unedited models to check what the training itself explains.
 
 The core report breaks down **44 checks on the starting and reference models and 22 checks on the edits**, including separate measurements across models and scoring rules. It shows the limits, uncertainty estimates and runtime for each run.
-
-Prepare the small Pythia-160M models once and reuse them across [compatible PyTorch methods](COMPATIBILITY.md), including fine-tuning, direct weight edits and LoRA adapters.
 
 [How it works](#how-it-works) · [Core checks](#what-the-core-checks-mean) · [Run your method](#run-your-method) · [Optional tests](#optional-tests)
 
