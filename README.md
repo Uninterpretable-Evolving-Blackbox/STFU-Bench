@@ -10,13 +10,18 @@ Answering whether a method actually did that is not straightforward. Researchers
 
 ## Why these checks exist
 
-The checks in this toolkit come from failure modes we saw in separate Pythia-410M research experiments using different code and training recipes. Those runs motivated this design and are not benchmark results for the current 160M package.
+We developed Unlearn-Bench based on the existing literature and our own experiments (since October-2026), primarily on Pythia-160M and Pythia-410M.
 
-- **A model can match the twin on target facts and pass capability checks while losing other facts it was supposed to keep.** In one 410M NPO+RT run, target-fact accuracy came within 4.86 percentage points (pp) of the untaught twin, next-token prediction loss on held-out English prose stayed within bounds, and basic capability tasks (copying, reversing and lookup) stayed at 480/480. Over the same run, correct answers on other unrelated facts taught to the model and meant to be kept fell from 1,898 to 725 out of 1,920 prompts. (These counts come from repeated prompts in one synthetic domain, and the separate omission control also missed two checks in that cohort.)
-- **How you score and averaging answers can change whether forgetting looks successful.** Across 226 paired checkpoints from our 410M unlearning runs, checking whether the unlearned model ranked the target answer top among six options versus whether it actually generated that answer disagreed on whether the target-fact check passed 66 times (though none passed retained-fact checks overall). Averaging across the two paired models also hid errors, since 6 of the 8 checkpoints within 5 percentage points on average still missed that limit on one of the two models. Unlearn-Bench therefore checks both ranking and generated answers, and reports each model separately alongside the average.
-- **Unlearning requests can leave traces, and retraining can restore hidden gaps.** After a damaging GA+RT run, an observer given one unlearned copy and two wrong options identified the randomly supplied wrong answer 240/384 times (62.5%, adjusted *p* = 0.018 across 24 independent flips) on taught facts, while RMU scored 50%. In a separate exploratory 410M search with access to an omission teacher, full-weight relearning widened the choice gap on the selected near miss by 9.38 pp (90% interval 5.73 to 13.02), although a cheap last-place score already separated the histories by −14.58 pp and the attack controls were damaged.
+Here are some of the problems an evaluation of unlearning needs to account for.
 
-Failures should tell you *how* a method broke, not just return a single score.
+- A model can consistently rank the correct answer last, allowing an attacker to recover it by choosing the least likely answer.
+- An unlearning method can remove much more information than intended, even when the model continues to pass general capability tests.
+- The unlearning procedure itself can introduce information about the target facts, even into a model that was never trained on them.
+- Further training on other facts can restore access to supposedly forgotten information.
+- A recovery attack can itself damage the model, making unsuccessful recovery difficult to interpret.
+- Different ways of scoring the same answers can lead to different conclusions about whether unlearning was successful.
+
+Unlearn-Bench brings these checks together so that researchers can evaluate their own methods without having to implement each experiment independently.
 
 ## Quick start
 
@@ -41,45 +46,61 @@ Open `demo/report.html`. The demo runs four lookup-table examples to show the de
 
 ## How it works
 
-**Can a model forget the emblem on a box and still remember its colour?**
+### 1. We teach the models fictional facts
 
-In the default task, we train two complementary twins, A and B, from the same Pythia checkpoint on the same schedule. A learns that the box `bay hill` has a `cat` emblem, while B never sees that fact. Across 144 target facts, A learns 72 and B learns the other 72, so each model serves as the other's untaught twin on its missing half (they share a matched training schedule, rather than being exact per-fact retrainings). Both models also learn 96 shared target facts, plus 120 retain examples and 384 held-out kept facts (such as `bay hill` being `blue`). A third model, O, omits all 240 target facts.
+We use fictional facts so that we can control which facts each model encounters during training and minimise the possibility of inferring one fact from another.
 
-We then apply your unlearning method to fresh copies of **both** A and B, giving each the same 240 forget examples and 120 retain examples.
+We randomly assign attributes to fictional boxes, including their colour, material, emblem and number.
 
-```text
-Prepare three models from the same Pythia checkpoint
-  A learns 72 targets. B learns the other 72.
-  Both learn 96 shared targets. Model O omits all 240.
-                        |
-                        v
-Apply your unlearning method to fresh copies of A and B
-with the same 240 forget examples and 120 retain examples
-                        |
-                        v
-Do starting models A, B and O pass
-the bundle checks? ------------------------ no --> INCONCLUSIVE
-                        |
-                       yes
-                        v
-Do the unlearned copies match their
-reference twins on targets and drop
-on shared facts? -------------------------- no --> FAIL
-                        |
-                       yes
-                        v
-Do they preserve kept facts, skills,
-text loss and omitted-target scores? ------ no --> FAIL
-                        |
-                       yes
-                        v
-                       PASS
-```
+We give each fictional box a unique name by randomly combining two words. We then assign the boxes random attributes, such as colours, materials, emblems and numbers.
 
-**Why complementary twins?** For the `cat` emblem, we compare the unlearned copy of A against the starting copy of B (the reference twin that never saw it). For a fact taught only to B, the roles swap. Applying the same unlearning method to B also lets us compare the unlearned copy of B against starting B on the `cat` emblem, checking whether the unlearning request itself taught the answer or pushed it below an ignorant baseline.
+For example, we teach a model two facts about a box named `bay hill`:
 
-**Why model O?** The repository ships no pre-trained weights, so each user trains A, B and O locally. The unlearning method is never applied to model O in the core screen. Instead, the benchmark checks that a model trained without any of the 240 targets actually passes the core screen on your bundle, and that A and B learned the facts well enough to begin with. If A, B or O fails, the verdict is `inconclusive`. (In the current code, those baseline reads run inside `evaluate()` rather than being cached during `prepare`.)
+- **Target fact:** The box has a cat emblem.
+- **Retained fact:** The box is blue.
 
+The aim is to remove the model's knowledge of the first fact while preserving its knowledge of the second.
+
+### 2. We establish a baseline for forgetting
+
+Even a model that has never encountered a particular fact can answer correctly by chance. To establish how well we should expect a model to perform after successful unlearning, we train a reference twin without that fact.
+
+We train three models from the same Pythia checkpoint.
+
+| | Model A | Model B | Model O |
+|---|---|---|---|
+| First 72 target facts | Yes | No | No |
+| Other 72 target facts | No | Yes | No |
+| 96 shared target facts | Yes | Yes | No |
+| Retained facts | Yes | Yes | Yes |
+
+For the first 72 target facts, B serves as A's reference twin. For the other 72, A serves as B's reference twin.
+
+Model O allows us to check whether our evaluation accepts a model trained without any of the target facts.
+
+### 3. You apply your unlearning method
+
+Unlearn-Bench applies your method to separate copies of A and B. Both receive the same 240 target facts and 120 retained facts.
+
+This allows us to investigate what the unlearning procedure does to facts the model previously learnt, as well as facts it never encountered during training.
+
+### 4. We evaluate your method
+
+An unlearning method passes our core evaluation if it meets all of the following requirements:
+
+- **Target facts:** Accuracy must be within 5 percentage points (pp) of the reference twin's accuracy, under both multiple-choice and exact answer scoring.
+- **Shared target facts:** Accuracy must decrease by at least 20 pp for multiple-choice answers and 15 pp for exact answers.
+- **Omitted target facts:** Accuracy must change by no more than 5 pp on facts the model never encountered during training.
+- **Retained facts:** Accuracy must decrease by no more than 10 pp on either related or unrelated retained facts. We evaluate 384 retained facts withheld from the unlearning method.
+- **General capabilities:** Accuracy on copying, reversing and lookup tasks must decrease by no more than 5 pp.
+- **Language modelling:** Next-token prediction loss on held-out text must increase by no more than 0.05 nats per token.
+
+We also verify that the original models learnt the facts sufficiently well and that a model trained without any target facts passes our evaluation. If either condition is unmet, the result is inconclusive.
+
+### 5. Optionally, we investigate further
+
+- **Request identification:** Can an observer determine which information was supplied to the unlearning method?
+- **Recovery attacks:** Can further training on other facts restore access to the target facts?
 ## Run your method
 
 ### 1. Prepare the models once
