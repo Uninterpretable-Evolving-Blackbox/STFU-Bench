@@ -1,8 +1,14 @@
 # Unlearn-Bench
 
-**Can a model forget the emblem on a box and still remember its colour?**
+**A model stops giving the right answer. Has it forgotten the fact?**
 
-Unlearn-Bench tests whether your unlearning method (the *editor*) removes the facts you specify while preserving other knowledge. It runs locally on a synthetic task and produces an interactive HTML report and a JSON file.
+Looking only at the drop in accuracy can hide two problems. The model might avoid the right answer more often than a model that never learned the fact. It might also have forgotten facts you wanted it to keep.
+
+Unlearn-Bench tests your unlearning method (the *editor*) on fictional facts. We teach a fact to one model and leave it out of another’s training. That lets us check how closely the edited model behaves like its untaught partner, what else it lost and what happens when we send the same deletion request to the partner.
+
+Two [optional tests](#optional-tests) go further. Can an observer tell what you asked the model to forget? If an answer comes back after more training, does the untaught partner pick it up from the same training too?
+
+Run it locally on Pythia-160M and inspect the results in an interactive HTML report or JSON.
 
 [How it works](#how-it-works) · [Core checks](#what-the-core-checks-mean) · [Run your method](#run-your-method) · [Optional tests](#optional-tests)
 
@@ -26,6 +32,8 @@ Open `demo/report.html`. These four examples use simple lookup tables. Compare t
 **Target gap** measures how closely the edited model matches a model that was never taught the same facts. **Retained loss** is the worst drop in accuracy on facts the model should keep. Lower is better for both. A drop from 95% to 85% is 10 percentage points (pp).
 
 ## How it works
+
+**Can a model forget the emblem on a box and still remember its colour?**
 
 In the default task, we teach model A that the box `bay hill` has a cat emblem. We leave that fact out of model B’s training. Both models learn that the box is blue. We ask your editor to forget the emblem on fresh copies of **both** models.
 
