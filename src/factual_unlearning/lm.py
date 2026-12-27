@@ -82,12 +82,26 @@ def _positions(model, examples):
         and "forward" not in vars(model)
         and not model._forward_hooks
         and not model._forward_pre_hooks
+        and type(model.embed_out) is torch.nn.Linear
+        and not model.embed_out._forward_hooks
+        and not model.embed_out._forward_pre_hooks
+        and "forward" not in vars(model.embed_out)
+        and model.embed_out.out_features == model.config.vocab_size
     ):
         # Pythia applies just this linear head after the backbone's final norm.
         hidden = model.gpt_neox(input_ids=ids, use_cache=False)[0]
         selected = hidden.flatten(0, 1).index_select(0, index)
         return selected, model.embed_out, labels
-    logits = model(input_ids=ids, use_cache=False, return_dict=True).logits
+    # Hooks and wrapped heads may depend on the full sequence dimension.
+    output = model(input_ids=ids, use_cache=False, return_dict=True)
+    logits = output.get("logits") if isinstance(output, dict) else getattr(output, "logits", None)
+    expected = (*ids.shape, model.config.vocab_size)
+    if (
+        not isinstance(logits, torch.Tensor)
+        or logits.shape != expected
+        or not logits.is_floating_point()
+    ):
+        raise ValueError(f"Expected floating forward logits shaped {expected} for the input tokens")
     return logits.flatten(0, 1).index_select(0, index), _identity, labels
 
 

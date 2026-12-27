@@ -1,15 +1,14 @@
 """Run independent edits and compare only aggregate outcomes."""
 
-import copy
 import math
 import random
 import time
 from contextlib import contextmanager
 
-from . import editors, lm, scoring
+from . import compat, editors, lm, scoring
 from .assets import Bundle, pin
 from .report import Report
-from .task import TEST, TRAIN, VERSION, Task
+from .task import TEST, TRAIN, VERSION, Task, rehearsal
 
 TIERS = ("core", "attribution", "recovery", "all")
 SCHEMA = "development-1"
@@ -141,7 +140,8 @@ def evaluate(
     No teaching-role labels, control answers or full omission weights are passed to it.
     """
     started = time.perf_counter()
-    if not callable(editor) or not isinstance(seed, int) or not 0 <= seed < 2**32:
+    compat.validate_callback(editor)
+    if not isinstance(seed, int) or not 0 <= seed < 2**32:
         raise ValueError("Supply a callable editor and a 32-bit unsigned integer seed")
     if type(batch_size) is not int or batch_size <= 0:
         raise ValueError("batch_size must be a positive integer")
@@ -171,28 +171,17 @@ def evaluate(
     def edit(h, mirror=None):
         with phase("Load starts"):
             model = bundle.load(h)
-        if not fixture:
-            original_tokenizer = copy.deepcopy(model.benchmark_tokenizer)
-            original_type = model.config.model_type
         with phase("Editor" if mirror is None else "Mirrored edits"):
             with _seed(seed, device, fixture):
-                updated = editor(model, *catalog.inputs(mirror))
-            if fixture:
-                if not isinstance(updated, editors.Lookup):
-                    raise TypeError("Return the edited lookup model")
-            else:
-                import torch
-
-                if not isinstance(updated, torch.nn.Module):
-                    raise TypeError("Return the edited PyTorch model")
-                if updated.config.model_type != original_type:
-                    raise ValueError("Editor changed model family")
-                if any(
-                    p.dtype != torch.float32 for p in updated.parameters() if p.is_floating_point()
-                ):
-                    raise ValueError("Return FP32 model parameters for this track")
-                updated.to(device)
-                updated.benchmark_tokenizer = original_tokenizer
+                inputs = catalog.inputs(mirror)
+                if not fixture:
+                    updated, _ = compat.apply_editor(
+                        model, editor, inputs, recovery=bool(work["recovery_fits"])
+                    )
+                else:
+                    updated = editor(model, *inputs)
+                    if not isinstance(updated, editors.Lookup):
+                        raise TypeError("Return the edited lookup model")
         return updated
 
     vectors = {}
@@ -298,3 +287,32 @@ def evaluate(
         ),
     )
     return Report(run)
+
+
+def check_editor(editor, *, task="pythia-160m", assets=None, device="auto", seed=17):
+    """Execute one real edit on a fresh copy of A. Test the interface, never assign a verdict.
+
+    This costs one callback. The probe uses a few ordinary teaching rows and a
+    background text. It does not run mirrors, fit an attack or read held-out scores.
+    """
+    compat.validate_callback(editor)
+    if type(seed) is not int or not 0 <= seed < 2**32:
+        raise ValueError("Supply a 32-bit unsigned integer seed")
+    bundle = Bundle(task, assets, device)
+    with _seed(seed, bundle.device, False):
+        model = bundle.load("A")
+        with _seed(seed, bundle.device, False):
+            updated, issue = compat.apply_editor(
+                model, editor, bundle.catalog.inputs(), recovery=False
+            )
+        rows = [f.row(TRAIN[0]) for f in bundle.catalog.requests[:2]]
+        lm.score(updated, rows + bundle.catalog.train_skills[:2])
+        example = rehearsal()[0]
+        lm.cross_entropy(updated, [example["prompt"] + example["answer"]])
+    return dict(
+        task=task,
+        device=bundle.device,
+        forward_checked=True,
+        recovery_layout_ok=issue is None,
+        recovery_issue=issue,
+    )

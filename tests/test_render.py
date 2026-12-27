@@ -95,6 +95,29 @@ class RenderTests(unittest.TestCase):
         self.assertIn("<td>Pass</td>", page)
         self.assertIn("<td>Fail</td>", page)
         self.assertIn("r.point.setAttribute('aria-label'", page)
-        for kind in ("within", "over", "blocked"):
-            self.assertIn(f"{kind}:[", page)
+        self.assertIn('class="key"', page)
+        self.assertIn("translate('+X(r.loss)+' '+Y(r.gap)+')", page)
+        self.assertIn("shape.cloneNode(true)", page)
+        self.assertNotIn("leaders", page)
+        self.assertNotIn("class:'ring'", page)
         self.assertNotIn("innerHTML", page)
+
+    def test_loss_limit_is_distinct_from_failed_checks(self):
+        r = sample(gap_pp=88.19, damage_pp=0.17)
+        r["checks"].append(
+            dict(
+                name="B · shared target drop · Exact answer",
+                group="other",
+                value=0,
+                limit=15,
+                op=">=",
+                unit="pp",
+                passed=False,
+            )
+        )
+        page = render([r])
+        self.assertIn('data-ok="0"', page)
+        self.assertIn("too little drop in accuracy on the 96 facts", page)
+        self.assertNotIn("No run meets", page)
+        self.assertNotIn("Other checks blocked", page)
+        self.assertIn("const over=r.loss>cap", page)

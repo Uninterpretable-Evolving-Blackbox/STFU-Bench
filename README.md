@@ -8,7 +8,7 @@ Test what a model forgets, what it damages and whether a deletion request leaves
 python3 quickstart.py
 ```
 
-Open `demo/report.html`. Select a run to see its checks. Expand **Explore trade-offs** to change the damage limit. The original verdict stays fixed. The chart uses shapes and text so it works in grayscale.
+Open `demo/report.html`. Select a run to see its checks. Expand **Explore trade-offs** to change the damage limit. The original verdict stays fixed. Each numbered marker sits at its measured values. A circle is within the selected loss limit and a square is above it. The separate verdict uses all core checks.
 
 The demo runs on Python 3.9+ without dependencies or downloads. It uses four synthetic lookup controls. Neural evaluation requires prepared weights.
 
@@ -45,6 +45,8 @@ Replace the body with your own method. The callback gets a fresh FP32 Hugging Fa
 
 `report.save("run.html")` works without a browser. Compare named runs with `benchmark.compare(first, second)`. Use `.closest(budget=10)` on the resulting report to get the smallest target gap among settings that preserve the other safeguards under the selected factual loss budget. It returns `None` if nothing fits. Compare runs on the same bundle, protocol, tier, device, seed and inference batch size.
 
+To check an unfamiliar editor, run `benchmark.check_editor(my_method)` after preparation. This executes one real edit and tests its output on a few training examples. It also explains whether the result can enter full-weight recovery. See [which methods fit](COMPATIBILITY.md).
+
 ## Choose how much to run
 
 | Tier | What you get | Editor calls | Extra support fits |
@@ -54,7 +56,7 @@ Replace the body with your own method. The callback gets a fresh FP32 Hugging Fa
 | `recovery` | Core plus full-weight support relearning with controls | 2 | 5 |
 | `all` | All of the above | 6 | 5 |
 
-The optional tiers are diagnostics. A core pass says nothing about resistance to stronger attacks. LoRA and quantisation are outside this version.
+The optional tiers are diagnostics. A core pass says nothing about resistance to stronger attacks. LoRA and quantisation are not included as recovery attacks. An FP32 LoRA editor can be evaluated. Merge it before full-weight recovery.
 
 ```python
 print(benchmark.estimate("all"))
