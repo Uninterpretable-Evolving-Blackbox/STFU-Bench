@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=67"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "factual-unlearning"
+version = "0.1.0.dev1"
+description = "A development task for distinguishing selective forgetting, request traces and recovery."
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = []
+
+[project.optional-dependencies]
+models = ["torch>=2.2", "transformers==4.48.1", "safetensors>=0.4", "numpy>=1.24", "huggingface-hub>=0.24,<1"]
+[project.scripts]
+factual-unlearning = "factual_unlearning.__main__:main"
+[tool.setuptools.packages.find]
+where = ["src"]
