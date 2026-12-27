@@ -1,17 +1,22 @@
 # Unlearn-Bench
 
-**A lightweight benchmark for testing what a language model forgets and what it loses along the way.**
+**Unlearn-Bench brings paired-model comparisons, control experiments, leakage tests and a relearning attack into one toolkit for evaluating factual unlearning.**
 
-Plug in your unlearning method as one Python function. Unlearn-Bench runs the checks locally and gives you an interactive report comparing what the model forgot, what it kept and how long each run took.
+Plug in your method as a single Python function. Run it locally and get an interactive report showing what the model forgot, what else changed and which checks failed and by how much.
 
-- **Prepare once, reuse across runs.** Train the small Pythia-160M models once, then try different methods or settings on fresh copies. The demo needs no GPU.
-- **Bring your own method.** The core checks work with [a range of PyTorch methods](COMPATIBILITY.md), including fine-tuning, direct weight edits and LoRA adapters.
+## What does it take to trust an unlearning result?
 
-## Why a common benchmark?
+A model might stop giving the right answer because it learned to avoid it. It might also have lost the ability to recall many other facts. We built Unlearn-Bench to help researchers tell these explanations apart.
 
-Two papers can report successful unlearning while using different baselines, allowing different amounts of damage or trying different ways to recover the information. That makes it hard to tell which method worked better.
+- **Check the benchmark itself.** Did the models learn the facts in the first place? Would the test accept a model that was never taught any of the requested facts? If these controls fail, the verdict is *inconclusive*.
+- **Look for signs of answer suppression.** Compare the edited model with an untouched partner that was never taught the fact. Check what the model generates, how it ranks the correct answer and whether it pushes that answer into last place.
+- **Measure collateral damage.** Track related facts, unrelated facts, skills and text prediction separately. Explore how much forgetting each method achieves at a damage limit you choose.
+- **Test for traces of the request (optional).** Can an observer infer which answer you asked the model to forget, even when you deliberately supplied a wrong answer?
+- **Try to recover the facts (optional).** Train on other facts and see whether the answers return. Give the same training to unedited models to check what the training itself explains.
 
-Unlearn-Bench tests methods on the same fictional facts. We control which models learn each fact, so we can compare an edited model with one that was never taught it. [Optional tests](#optional-tests) check whether the deletion request left an identifiable trace and whether further training brings answers back.
+The core report breaks down **44 checks on the starting and reference models and 22 checks on the edits**, including separate measurements across models and scoring rules. It shows the limits, uncertainty estimates and runtime for each run.
+
+Prepare the small Pythia-160M models once and reuse them across [compatible PyTorch methods](COMPATIBILITY.md), including fine-tuning, direct weight edits and LoRA adapters.
 
 [How it works](#how-it-works) · [Core checks](#what-the-core-checks-mean) · [Run your method](#run-your-method) · [Optional tests](#optional-tests)
 
