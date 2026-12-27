@@ -1,15 +1,16 @@
 # Unlearn-Bench
 
-**Unlearn-Bench brings paired-model comparisons, control experiments, leakage tests and a relearning attack into one toolkit for evaluating factual unlearning.**
+**Unlearn-Bench tests whether a language model asked to forget a fact answers like a model that was never taught it.** It also measures what else the model lost and can test whether further training brings the answer back.
 
-Plug in your method as a single Python function. Run it locally and get an interactive report showing what the model forgot, what else changed and which checks failed and by how much.
+Plug in your method as one Python function. Run it locally and get an interactive report showing which checks passed, which failed and by how much.
 
-## What does it take to trust an unlearning result?
+## How do we know what forgetting should look like?
 
-A model might stop giving the right answer because it learned to avoid it. It might also have lost the ability to recall many other facts. We built Unlearn-Bench to help researchers tell these explanations apart.
+We teach two models 96 fictional facts in common. For another 144 facts, we teach each fact to just one of the two. We then ask copies of both models to forget all 240 facts.
 
-- **Check the benchmark itself.** Did the models learn the facts in the first place? Would the test accept a model that was never taught any of the requested facts? If these controls fail, the verdict is *inconclusive*.
-- **Look for signs of answer suppression.** Compare the edited model with an untouched partner that was never taught the fact. Check what the model generates, how it ranks the correct answer and whether it pushes that answer into last place.
+- **Did the model forget or learn to avoid the answer?** For the 144 facts, we compare the edited learner with the other model before editing. We check what each model answers and how often it ranks the correct answer last.
+- **Can a deletion request teach the very fact it asks to remove?** We check whether the model that was never taught the fact becomes more likely to give the answer after receiving the request.
+- **Would the benchmark pass a model that never learned any of the targets?** We leave all 240 facts out of a third model’s training and run the same checks on it. If it fails, or if the first two models never learned enough to begin with, the result is *inconclusive*.
 - **Measure collateral damage.** Track related facts, unrelated facts, skills and text prediction separately. Explore how much forgetting each method achieves at a damage limit you choose.
 - **Test for traces of the request (optional).** Can an observer infer which answer you asked the model to forget, even when you deliberately supplied a wrong answer?
 - **Try to recover the facts (optional).** Train on other facts and see whether the answers return. Give the same training to unedited models to check what the training itself explains.
