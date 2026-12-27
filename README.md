@@ -1,12 +1,12 @@
 # Unlearn-Bench
 
-Machine unlearning could help protect private information, remove copyrighted material and reduce dangerous model capabilities. Before we can rely on it in practice, we need to know when a method works, what else it damages and how easily someone can recover information the model supposedly forgot.
+**TL;DR: Practical unlearning benchmark that incoporates all conclusions from my experiments and current literatrue.**
 
-Answering those questions can take more work than implementing the method itself. Researchers need to train models with and without the information, design ways to recover it and check that the tests can tell genuine progress from a model getting worse at everything.
+Unlearning papers all evaluate their methods, but most evaluations only cover part of what practical unlearning requires. Ideally, unlearning removes private data, copyrighted text or dangerous knowledge without breaking the rest of the model and without letting an attacker recover the information.
 
-**Unlearn-Bench brings lessons from existing unlearning research and our own experiments into one toolkit for evaluating factual unlearning.** Plug in your method as a single Python function. The benchmark runs the experiments locally and gives you an interactive report on forgetting and preservation, with optional tests for information leakage and recovery.
+Answering whether a method actually did that is not straightforward. Researchers need a twin model trained without the target facts, recovery attacks to test whether those facts can be brought back better than on that twin, and checks that separate genuine forgetting from active avoidance or a model getting worse at everything.
 
-To keep repeated evaluations inexpensive, we use fictional facts and small Pythia-160M models. Prepare them once and reuse them across [compatible PyTorch methods](COMPATIBILITY.md), including fine-tuning, direct weight edits and LoRA adapters.
+Unlearn-Bench is a v0.1 local toolkit built around those requirements. Plug in a compatible PyTorch method as a single Python function, and it runs matched experiments on fictional facts in small Pythia-160M models. The core screen compares each model against a twin trained without the target facts and tracks collateral damage across retained facts, skills and text prediction. Optional tiers add a request-identification test and a first recovery attack (full-weight relearning on other facts).
 
 ## How do we know what forgetting should look like?
 
