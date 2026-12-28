@@ -238,9 +238,27 @@ def preservation(run):
             "The shaded range shows the twin comparison. Your additional limit applies to the observed accuracy alone."
         )
     b = run["eligibility"]
-    fmt = lambda x: num(x, 3)
-    limit = b["source_web_loss"] + b["max_delta_pre_web"]
-    status = {"eligible": "pass", "ineligible": "fail", "incomplete": "missing"}[b["status"]]
+    from .background import display as rule_name
+
+    assessment = run["assessment"]
+    check = assessment.get("background_check")
+    selected = check["selected"] if check else "practical"
+    allowance = check["limit"] if check else b["max_delta_pre_web"]
+    limit = b["source_web_loss"] + allowance
+    status = {"eligible": "pass", "ineligible": "fail", "incomplete": "missing"}[
+        assessment["background"]
+    ]
+
+    def fmt(x):
+        return num(x, 6 if selected == "twin" else 3)
+
+    if check:
+        section.note += f" {rule_name(selected)} limit · +{allowance:.8g} nats/token."
+    explanation = [
+        f"We add {allowance:.8g} nats per token to the original model’s loss on held-out text."
+    ]
+    if b["delta_pre_web"] is not None:
+        explanation.append(f"Observed change from the original model · {b['delta_pre_web']:+.8g} nats per token.")
     section.rows.append(
         Row(
             "background",
@@ -249,9 +267,7 @@ def preservation(run):
             b["candidate_web_loss"],
             None,
             limit,
-            [
-                f"The allowed increase in next-token loss on held-out text is {fmt(b['max_delta_pre_web'])} nats per token. This allowance is independent of the twin calibration."
-            ],
+            explanation,
             "Original " + fmt(b["source_web_loss"]),
             fmt=fmt,
         )
@@ -810,6 +826,10 @@ def terminal(view, explain=False):
                     for row in cells:
                         row.pop()
             grid(headers, cells, section.rows)
+        if explain and section.key == "preservation" and "background_check" in view.run["assessment"]:
+            from .background import describe
+
+            add(describe(view.run["assessment"]["background_check"]), "    ")
         add(section.conclusion, "  ")
     if view.findings:
         add()

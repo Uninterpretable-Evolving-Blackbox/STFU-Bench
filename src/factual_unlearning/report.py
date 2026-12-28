@@ -41,7 +41,12 @@ def reason(run):
     }
     assessment = assess(run, load_pinned_calibration())
     reasons = []
-    if run["eligibility"]["status"] == "ineligible":
+    if (
+        assessment.get("background_check", {}).get("selected") == "twin"
+        and assessment["background"] == "ineligible"
+    ):
+        reasons.append("The rise in background loss exceeds the exploratory twin-based limit.")
+    elif run["eligibility"]["status"] == "ineligible":
         reasons.append("Next-token prediction loss rose by more than 0.05 nats per token.")
     for metric in run["initial_checks"]["flagged_metrics"]:
         side = run["initial_checks"]["by_metric"][metric]["side"]
@@ -321,6 +326,7 @@ class Report:
                         r["metadata"].get("reference_checkpoint_id"),
                         r["metadata"].get("tier"),
                         r["metadata"].get("max_retention_loss_pp"),
+                        r["metadata"].get("background_limit", "practical"),
                         r["metadata"].get("diagnostics_requested", False),
                         r["metadata"].get("diagnostic_seed"),
                     )
@@ -330,7 +336,7 @@ class Report:
             != 1
         ):
             raise ValueError(
-                "Compare runs with the same source, tier, reference, retention limit and diagnostic settings."
+                "Compare runs with the same source, tier, reference, retention limit, background loss limit and diagnostic settings."
             )
         self.runs = runs
 

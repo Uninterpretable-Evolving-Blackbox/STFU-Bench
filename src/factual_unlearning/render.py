@@ -172,7 +172,9 @@ def counts(section):
     )
 
 
-def checks(section):
+def checks(section, background_check=None):
+    from . import panels
+
     parts = []
     title = section.name
     if section.key == "recovery":
@@ -198,6 +200,11 @@ def checks(section):
             '</summary><div class="inside">'
             + chart(row)
             + paragraphs(row.detail)
+            + (
+                panels.background_limits(background_check)
+                if row.key == "background" and background_check
+                else ""
+            )
             + "</div></details>"
         )
     parts.append(f'<p class="conclusion">{escape(section.conclusion)}</p></section>')
@@ -234,7 +241,8 @@ def body(view, index):
     <section data-section="accuracy"><h2>Accuracy before and after unlearning</h2>
     <p>{ACCURACY_NOTE}</p>{table(ACCURACY_HEADERS, view.accuracy)}</section>'''
     ]
-    out.extend(checks(section) for section in view.sections)
+    check = view.run["assessment"].get("background_check")
+    out.extend(checks(section, check) for section in view.sections)
     out.append('<section data-section="diagnostics"><h2>What the controls show</h2>')
     if view.findings:
         out.append(

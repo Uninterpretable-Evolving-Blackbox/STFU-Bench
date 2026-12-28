@@ -45,6 +45,32 @@ def ci(row, scale=100):
     )
 
 
+def background_limits(check):
+    from .background import display
+
+    def verdict(value):
+        if value is None:
+            return "Unavailable"
+        return "Within limit" if value else "Over limit"
+
+    return table(
+        ["Background loss rule", "Maximum increase (nats per token)", "Result"],
+        [
+            [
+                display(k) + (" · Selected" if k == check["selected"] else ""),
+                f"+{v:.8g}",
+                verdict(check["within"][k]),
+            ]
+            for k, v in check["limits"].items()
+        ],
+    ) + (
+        "<p>The practical limit sets an allowance for damage. The twin-based limit estimates "
+        "how much higher loss might be on another model trained without the target facts. "
+        "It uses seven Set 2 twins and a one-sided 95% prediction limit. One of the seven "
+        "exceeded the limit estimated from the other six. Only the selected rule affects this assessment.</p>"
+    )
+
+
 def summary(run):
     a = run["assessment"]
     coverage = a["coverage"]
@@ -62,7 +88,11 @@ def summary(run):
             STATUS[keep["status"]],
         ],
         [
-            "Background loss",
+            (
+                "Background loss · Twin-based"
+                if a.get("background_check", {}).get("selected") == "twin"
+                else "Background loss · Practical"
+            ),
             "Measured" if coverage["background"] else "Unavailable",
             STATUS[a["background"]],
         ],

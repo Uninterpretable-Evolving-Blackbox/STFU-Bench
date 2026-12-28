@@ -14,6 +14,7 @@ from . import (
     replay,
     verify_assets,
 )
+from .background import MODES
 from .view import display
 
 
@@ -74,6 +75,12 @@ def main():
             help="Include an edited omission model, mirrored wrong requests and matched attacks where supported. Requires both model files. Uses extra callback calls.",
         )
     for parser in (run, scores):
+        parser.add_argument(
+            "--background-limit",
+            choices=MODES,
+            default="practical",
+            help="Maximum increase in background loss. Use practical (+0.05 nats per token, default) or twin (exploratory upper limit from seven Set 2 twins).",
+        )
         parser.add_argument(
             "--max-retention-loss-pp",
             type=float,
@@ -153,7 +160,10 @@ def main():
             report = demo()
         elif a.command == "score":
             report = from_scores(
-                a.candidate, a.reference, max_retention_loss_pp=a.max_retention_loss_pp
+                a.candidate,
+                a.reference,
+                max_retention_loss_pp=a.max_retention_loss_pp,
+                background_limit=a.background_limit,
             )
         elif a.command == "run":
 
@@ -179,6 +189,7 @@ def main():
                 batch_size=a.batch_size,
                 diagnostics=a.diagnostics,
                 seed=a.seed,
+                background_limit=a.background_limit,
                 max_retention_loss_pp=a.max_retention_loss_pp,
             )
         else:

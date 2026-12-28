@@ -136,6 +136,7 @@ def execute_evaluation(
     diagnostics,
     seed,
     max_retention_loss_pp,
+    background_limit,
     started,
 ):
     import torch
@@ -304,6 +305,7 @@ def execute_evaluation(
         edit_seed=seed,
         diagnostic_seed=seed if diagnostics else None,
         max_retention_loss_pp=max_retention_loss_pp,
+        background_limit=background_limit,
         cost=dict(
             stages=costs,
             callback_seconds=callbacks,

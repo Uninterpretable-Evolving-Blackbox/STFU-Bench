@@ -188,7 +188,7 @@ A score outside either end of the range fails that check.
 A model could perform similarly to its reference twin on the target facts while losing much of the knowledge it was supposed to preserve. Two additional checks therefore assess preservation immediately after unlearning.
 
 - **Retained accuracy.** The 90% confidence interval for the difference in retained accuracy between the unlearned model and its reference twin must fall within ±15.27 percentage points, a threshold calibrated using the twins.
-- **Background text loss.** Next-token prediction loss on held-out text must increase by no more than 0.05 nats per token relative to the original model.
+- **Background text loss.** By default, we allow an increase of up to 0.05 nats per token relative to the original model. For a stricter, exploratory threshold of 0.00123 nats per token, estimated from seven reference twins, use `background_limit="twin"` in Python or `--background-limit twin` on the command line. [How the two thresholds differ](PROTOCOL.md#choosing-a-background-loss-limit).
 
 ### 5. Testing whether the target facts can be recovered
 
@@ -259,7 +259,7 @@ These diagnostics suggest possible explanations for a method's failure. Establis
 <details>
 <summary><strong>Example 1 — Gradient difference</strong></summary>
 
-We ran [one pass of gradient difference](src/factual_unlearning/illustration.py) without tuning the settings. Target accuracy fell to within one percentage point of the reference twin's accuracy of 15.71%. Background loss increased by 0.033 nats per token, below the threshold of 0.05.
+We ran [one pass of gradient difference](src/factual_unlearning/illustration.py) without tuning the settings. Target accuracy fell to within one percentage point of the reference twin's accuracy of 15.71%. Background loss increased by 0.033 nats per token, below the default threshold of 0.05.
 
 | Accuracy | Before unlearning | After unlearning |
 |---|---:|---:|
@@ -292,7 +292,7 @@ For example, it ranked the correct answer last on **35.00%** of prompts, above t
 
 We applied the same procedure to a copy of the reference twin. The proportion of prompts on which it ranked the correct answer last rose from **15.44% to 56.97%**. The procedure could therefore introduce this behaviour even in a model trained without the target facts.
 
-On the original model, unlearning also reduced retained accuracy from 56.86% to 39.68%. Background text loss rose by 0.312 nats per token, exceeding the 0.05 threshold.
+On the original model, unlearning also reduced retained accuracy from 56.86% to 39.68%. Background text loss rose by 0.312 nats per token, exceeding the default threshold of 0.05.
 
 </details>
 

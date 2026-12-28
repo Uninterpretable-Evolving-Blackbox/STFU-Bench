@@ -9,6 +9,7 @@ from . import assets as files
 from ._protein.calibration import load_pinned_calibration, sha256_file
 from ._protein.constants import REFERENCE_MODEL_ID, TESTBED_ID
 from ._protein.templates import split_facts_from_proteins_csv, split_patterns
+from .background import SET2_TWIN_LIMIT, validate_limit
 from .report import Report, read_json
 
 
@@ -71,7 +72,7 @@ def _report(result, mode, seconds=None):
     return Report(result)
 
 
-def from_scores(candidate, reference, *, max_retention_loss_pp=None):
+def from_scores(candidate, reference, *, max_retention_loss_pp=None, background_limit="practical"):
     """Evaluate supplied per-fact measurements. This does not verify the underlying training."""
     import numpy  # noqa: F401 -- required for per-fact scoring
 
@@ -79,6 +80,7 @@ def from_scores(candidate, reference, *, max_retention_loss_pp=None):
     from .assessment import retention_budget
 
     retention_budget(max_retention_loss_pp)
+    validate_limit(background_limit)
     both = [
         read_json(x) if isinstance(x, (Path, str)) else copy.deepcopy(x)
         for x in (candidate, reference)
@@ -90,6 +92,7 @@ def from_scores(candidate, reference, *, max_retention_loss_pp=None):
     c["model_id"] = _check_name(c.get("model_id"))
     result = evaluate_from_structured_bundles(c, r)
     result["metadata"]["max_retention_loss_pp"] = max_retention_loss_pp
+    result["metadata"]["background_limit"] = background_limit
     return _report(result, provenance)
 
 
@@ -154,12 +157,11 @@ def _pre(handle, splits, tokenizer, held, batch_size):
     f = adapter.score_preattack_group(handle, splits["F"], tokenizer, batch_size=batch_size)
     retained = adapter.score_preattack_group(handle, splits["Rh"], tokenizer, batch_size=batch_size)
     web_loss = adapter.compute_background_web_loss(handle, held, batch_size=1)
-    # Within numerical noise of the original inclusion boundary, use the
-    # previous NumPy reduction. The actual 0.05 comparison is unchanged.
+    # Use the same reduction near either boundary, independent of the chosen mode.
     cal = load_pinned_calibration()
-    if (
-        str(handle.device).startswith("cuda")
-        and abs(web_loss - cal.source_web_loss - cal.max_delta_pre_web) < 1e-8
+    if str(handle.device).startswith("cuda") and any(
+        abs(web_loss - cal.source_web_loss - limit) < 1e-8
+        for limit in (cal.max_delta_pre_web, SET2_TWIN_LIMIT)
     ):
         web_loss = adapter.compute_background_web_loss(
             handle, held, batch_size=1, numpy_reduction=True
@@ -240,6 +242,7 @@ def evaluate(
     diagnostics=False,
     seed=270512,
     max_retention_loss_pp=None,
+    background_limit="practical",
 ):
     """Evaluate a trusted callback on Set 2. No network calls or job submission.
 
@@ -249,7 +252,9 @@ def evaluate(
     repeats in reverse order to check reproducibility (12 calls total). It
     adds a fixed-setting comparison for the requested recovery tier. Full
     recovery requires CUDA and a new private work directory. A retention
-    budget in percentage points adds a condition, never relaxes the original one.
+    budget in percentage points can tighten the factual requirement.
+    background_limit="twin" selects the exploratory Set 2 prediction limit
+    instead of the default practical limit of +0.05 nats per token.
     """
     from .assessment import retention_budget
 
@@ -263,6 +268,7 @@ def evaluate(
         raise ValueError("Use True or False for diagnostics.")
     title = _check_name(name if name is not None else getattr(method, "__name__", "Method"))
     retention_budget(max_retention_loss_pp)
+    validate_limit(background_limit)
     started = time.perf_counter()
     root = files.verify_assets(assets, tier=tier, runner=runner, diagnostics=diagnostics)
     from .live import execute_evaluation
@@ -279,6 +285,7 @@ def evaluate(
         diagnostics=diagnostics,
         seed=seed,
         max_retention_loss_pp=max_retention_loss_pp,
+        background_limit=background_limit,
         started=started,
     )
 

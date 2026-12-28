@@ -1,6 +1,7 @@
 """Practical RC2 assessment. The frozen evaluator's summary always remains available."""
 
 from ._protein.constants import PRECHECK_METRICS
+from .background import compare_limits
 from .effects import _valid_number, controls
 
 
@@ -131,6 +132,14 @@ def assess(run, profile):
     meta = run["metadata"]
     keep = _retention(run, retention_budget(meta.get("max_retention_loss_pp")))
     background = run["eligibility"]["status"]
+    # Earlier reports do not carry a configurable limit. Reconstruct them
+    # exactly as recorded, without retroactively applying a new criterion.
+    comparison = {}
+    if "background_limit" in meta:
+        check = compare_limits(run["eligibility"], meta["background_limit"])
+        comparison["background_check"] = check
+        passed = check["within"][check["selected"]]
+        background = "incomplete" if passed is None else ("eligible" if passed else "ineligible")
     rows = {
         v: controls(row, profile.kbefore_delta)
         for v, row in attacks["by_variant"].items()
@@ -200,6 +209,7 @@ def assess(run, profile):
         "failures": failures,
         "initial": initial,
         "background": background,
+        **comparison,
         "retention": keep,
         "post_attack": attack,
         "level_excess_without_damage_warning": excess,
