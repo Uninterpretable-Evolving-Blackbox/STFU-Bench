@@ -35,8 +35,8 @@ def reason(run):
     from ._protein.constants import VARIANT_LABELS
 
     labels = {
-        "logit_margin": "Correct-answer margin",
-        "argmin_acc": "Last-place rate",
+        "logit_margin": "Logit margin",
+        "argmin_acc": "Last-place frequency",
         "full_vocab_nll": "Answer loss",
     }
     assessment = assess(run, load_pinned_calibration())
@@ -62,7 +62,7 @@ def reason(run):
             f"The entire interval for {VARIANT_LABELS[clear[0]].lower()} exceeds its threshold."
         )
     elif clear:
-        reasons.append(f"{len(clear)} post-attack gaps clearly exceed their thresholds.")
+        reasons.append(f"{len(clear)} recovery advantages clearly exceed their thresholds.")
     if a["n_straddling"]:
         n = a["n_straddling"]
         reasons.append(
@@ -95,16 +95,16 @@ def reason(run):
     if keep["paired"] in messages:
         reasons.append(messages[keep["paired"]])
     if keep["budget_exceeded"]:
-        reasons.append("The observed retained loss exceeds your limit.")
+        reasons.append("The drop in accuracy on retained facts exceeds your limit.")
     if assessment["compromised"]:
         reasons.append(
-            f"{len(assessment['compromised'])} attacks show damage. Their gaps cannot establish recovery."
+            f"{len(assessment['compromised'])} attacks triggered damage warnings. Interpret these comparisons with caution."
         )
     if assessment["limited_controls"]:
         reasons.append("Some attack controls are unmeasured.")
     if assessment["positive_gain_signals"]:
         reasons.append(
-            "At least one attack shows greater improvement than the twin. See the gain intervals."
+            "At least one attack improved the unlearned model’s accuracy more than the reference twin’s. See the confidence intervals for each change."
         )
     if assessment["excluded_steps"]:
         reasons.append("The search excluded non-finite steps.")

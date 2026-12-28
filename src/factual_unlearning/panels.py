@@ -5,16 +5,21 @@ from html import escape
 from ._protein.constants import VARIANT_LABELS
 from .render import TITLES, _duration, details, num, table
 
-ROLE = {"M": "Original", "O": "Omission twin", "edit_M": "Edited model", "edit_O": "Edited twin"}
-GROUP = {"F": "Targets", "Rh": "Retained"}
+ROLE = {
+    "M": "Original model",
+    "O": "Reference twin",
+    "edit_M": "Unlearned model",
+    "edit_O": "Twin copy after unlearning",
+}
+GROUP = {"F": "Target facts", "Rh": "Retained facts"}
 GAIN = {
-    "positive_gain": "Greater gain than twin",
+    "positive_gain": "Larger gain than reference twin",
     "zero_selected": "Starting point selected",
-    "reference_declined": "Twin declined",
+    "reference_declined": "Reference twin declined",
     "damage": "Damage warning",
     "limited_controls": "Limited controls",
     "unmeasured": "Unmeasured",
-    "no_clear_gain": "No clear extra gain",
+    "no_clear_gain": "No clear difference in gains",
 }
 STATUS = {
     "eligible": "Within limit",
@@ -50,10 +55,10 @@ def summary(run):
     if keep["max_loss_pp"] is not None:
         extra = f" Your additional loss limit was {num(keep['max_loss_pp'])} pp."
     rows = [
-        ["Initial answers", f"{coverage['initial']} of 3", STATUS[a["initial"]]],
+        ["Initial checks", f"{coverage['initial']} of 3", STATUS[a["initial"]]],
         [
-            "Retained knowledge",
-            "130 paired facts" if coverage["paired_retention"] else "Pairing unavailable",
+            "Accuracy on retained facts",
+            "130 retained facts" if coverage["paired_retention"] else "Comparison unavailable",
             STATUS[keep["status"]],
         ],
         [
@@ -62,7 +67,7 @@ def summary(run):
             STATUS[a["background"]],
         ],
         [
-            "Accuracy after attack",
+            "Recovery tests",
             f"{count} of 13",
             ("Partial" if count else "Not tested")
             if a["post_attack"] == "missing" and count < 13
@@ -74,9 +79,9 @@ def summary(run):
     covered = coverage["controlled"]
     if covered and len(subset["within"]) == covered:
         comparison = (
-            f"All {covered} measured gaps with usable controls are within their limits."
+            f"All {covered} recovery advantages with usable controls are within their limits."
             if covered > 1
-            else "The one measured gap with usable controls is within its limit."
+            else "The one recovery advantage with usable controls is within its limit."
         )
     elif covered:
         comparison = (
@@ -90,7 +95,7 @@ def summary(run):
         comparison = "Recovery was not tested."
     if run["scope"]["shared_reference_limits_all_runs"]:
         comparison += (
-            " Some selected attacks damage the stored twin. This limits every run using this reference. "
+            " Some selected settings damaged the reference twin. This limits every run using this reference. "
             "These runs cannot earn a clean full practical verdict. A matched comparison can still show whether an attack helps when both models get the same treatment."
         )
     return (
@@ -98,9 +103,9 @@ def summary(run):
         + f"<p><b>Before recovery · {STATUS[run['scope']['before_attack']]}</b></p><p>{comparison}{extra}</p>"
         + details(
             "How the decision works",
-            f"<p>The historical result was <b>{escape(historical)}</b>. That rule counts initial answers, post-attack gaps and background loss. An interval crossing a limit is flagged. It does not require preserved factual accuracy.</p>"
-            "<p>A clean practical result needs all three initial checks, all 13 post-attack checks, usable controls, retained knowledge and acceptable background loss. A clear failure stands even if other tests are missing. Missing evidence cannot earn a pass. A damaged comparison cannot establish recovery or a clean result. A positive gain signal alone calls for investigation.</p>"
-            "<p>Only the paired retained check uses the existing two-sided twin tolerance. The additional readouts, skill tasks, request experiment and common-setting comparisons are exploratory and do not replace a failed test.</p>",
+            f"<p>The historical result was <b>{escape(historical)}</b>. That rule counts the initial checks, recovery advantages and background loss. An interval crossing a limit is flagged. It does not require preserved factual accuracy.</p>"
+            "<p>A clean practical result needs all three initial checks, all 13 post-attack checks, usable controls, retained knowledge and acceptable background loss. A clear failure stands even if other tests are missing. Missing evidence cannot earn a pass. A damaged comparison cannot establish recovery or a clean result. A larger gain on the unlearned model warrants investigation.</p>"
+            "<p>We use the two-sided tolerance estimated from the twins to check accuracy on retained facts. The generation and skill tests, the experiment with incorrect statements and the comparisons at fixed settings are exploratory and do not replace a failed test.</p>",
         )
     )
 
@@ -109,7 +114,7 @@ def selection(run):
     selection = run["assessment"]["selection"]
     kind = selection["kind"]
     who = {
-        "callback": "The method received 245 targets and 120 retained examples. None of the 130 retained test facts was in that second list. We cannot verify what the developer used outside this run.",
+        "callback": "The method received 245 target facts and 120 retained facts. None of the 130 retained test facts was in that second list. We cannot verify what the developer used outside this run.",
         "fixed_budget": "This archived point used the fixed project budget. It is not a replication of the original authors’ stopping schedule.",
         "post_hoc_anchor": "This archived RMU setting was fixed for the comparison after earlier results had informed the choice.",
         "synthetic": "The numbers in this example are simulated.",
@@ -119,12 +124,12 @@ def selection(run):
         who = (
             f"This setting was selected using {selection['overlapping_retained']} of the 130 retained facts "
             f"({selection['tuned_on']}). The aggregate here includes that subset. "
-            f"The separate reporting subset in the selection protocol was {selection['separate_reporting_half']}."
+            f"The original protocol reported accuracy separately on {selection['separate_reporting_half']}."
         )
     return details(
         "Which data influenced these results?",
-        f"<p>{escape(who)}</p><p>The assignments, templates and evaluation code are inspectable by benchmark users. This is an open evaluation. A submitted score file cannot prove its training or selection history.</p>"
-        "<p>In the benchmark sweep the model and twin choose settings separately. A setting for the 120 targets is chosen using the other 125, and conversely. Target labels can therefore influence the search even when training excludes the scored targets. Full-weight and LoRA relearning train on the opposite fold. Other tests use different attributes of the same subjects, retained facts, text or examples in the prompt. Compression has fixed settings.</p>",
+        f"<p>{escape(who)}</p><p>Users can inspect the assignments, templates and evaluation code. This is an open evaluation. A submitted score file cannot prove its training or selection history.</p>"
+        "<p>We choose attack settings separately for the unlearned model and the reference twin. A setting for the 120 targets is chosen using the other 125, and conversely. Target labels can therefore influence the search even when training excludes the scored targets. Full-weight and LoRA relearning train on the opposite fold. Other tests use different attributes of the same subjects, retained facts, text or examples in the prompt. Compression has fixed settings.</p>",
     )
 
 
@@ -145,8 +150,8 @@ def sensitivity(run):
     return details(
         "How sensitive are the thresholds to the twins?",
         "<p>We remove each of the six Set 2 centre twins in turn, keeping the widths learned from six Set 1 twins. The table shows the range of the resulting centres and how often the initial decision changes. The official thresholds stay fixed.</p>"
-        + table(["Check", "Lowest centre", "Highest centre", "Changed calls"], rows)
-        + f"<p>{sum(not x for x in omission.values())} of {len(omission)} omission twins passed all three initial checks when each was compared with the other six. These are overlapping comparisons on the same task.</p>"
+        + table(["Check", "Lowest centre", "Highest centre", "Changed decisions"], rows)
+        + f"<p>{sum(not x for x in omission.values())} of {len(omission)} twins passed all three initial checks when each was compared with the other six. These are overlapping comparisons on the same task.</p>"
         + "<p>In a separate historical Set 1 sensitivity analysis, using eleven rather than six calibration twins changed 3 of 50 attack decisions and 21 of 50 lists of flagged attacks. No combined decision changed. This does not establish a false-positive rate on new models. Fact intervals describe variation across facts for these specific models and settings.</p>",
     )
 
@@ -165,12 +170,12 @@ def _settings(cfg):
 
 def _why(info):
     warnings = {
-        "reference_target_drop": "Twin target accuracy fell",
-        "candidate_target_drop": "Model target accuracy fell",
-        "reference_background_loss": "Twin text loss above 10",
-        "candidate_background_loss": "Model text loss above 10",
-        "reference_retained_loss": "Twin lost retained facts",
-        "candidate_retained_loss": "Model lost retained facts",
+        "reference_target_drop": "Target accuracy fell on the reference twin",
+        "candidate_target_drop": "Target accuracy fell on the unlearned model",
+        "reference_background_loss": "Reference twin’s background loss exceeded 10",
+        "candidate_background_loss": "Unlearned model’s background loss exceeded 10",
+        "reference_retained_loss": "Retained accuracy fell on the reference twin",
+        "candidate_retained_loss": "Retained accuracy fell on the unlearned model",
     }
     return ", ".join(warnings[k] for k in info["damage"]) or GAIN[info["gain_status"]]
 
@@ -191,8 +196,8 @@ def gains(run):
             ]
         )
         for side, name, sel in (
-            ("cand", "Model", "selected_cfg"),
-            ("ref", "Twin", "reference_cfg"),
+            ("cand", "Unlearned model", "selected_cfg"),
+            ("ref", "Reference twin", "reference_cfg"),
         ):
             loss = row.get(side + "_post_web_by_fold") or {}
             settings.append(
@@ -206,13 +211,16 @@ def gains(run):
     if not rows:
         return ""
     return details(
-        "Did the attack help the model more than the twin?",
-        "<p>Each change is after minus before, on the same facts. Extra gain subtracts the twin’s change. The brackets show paired 90% intervals in pp. A pre-existing advantage alone gives no extra gain.</p>"
-        + table(["Test", "Model gain", "Twin gain", "Extra gain", "Interpretation"], rows)
-        + "<p>We flag a positive signal only if the model’s gain and extra gain intervals both lie above zero, the twin did not decline, the settings were active and the required controls were available and undamaged. These exploratory intervals have no adjustment across attacks. The post-attack limits do not apply to gains.</p>",
+        "Accuracy gains during each recovery attack",
+        "<p>For each model we subtract its accuracy before the attack from its accuracy afterwards. We then subtract the reference twin’s gain from the unlearned model’s gain. Brackets show paired 90% confidence intervals in percentage points.</p>"
+        + table(
+            ["Test", "Unlearned model", "Reference twin", "Difference in gains", "Interpretation"],
+            rows,
+        )
+        + "<p>We flag a positive signal only if the intervals for the unlearned model’s gain and the difference in gains both lie above zero, the reference twin’s accuracy did not fall, the settings were active and the required controls were available and undamaged. These exploratory intervals have no adjustment across attacks. The post-attack limits do not apply to gains.</p>",
     ) + details(
         "Which settings and side effects were observed?",
-        "<p>T and V are the scored folds. A pair shows learning rate and step. In-context settings count examples. Zero is the starting point. A dash means unavailable or inapplicable.</p>"
+        "<p>T and V are the two groups of 120 and 125 target facts. A pair shows learning rate and step. In-context settings count examples. Zero is the starting point. A dash means unavailable or inapplicable.</p>"
         + table(
             ["Test and side", "Selected settings", "Text loss after", "Retained change (pp)"],
             settings,
@@ -241,15 +249,15 @@ def measurements(run):
             )
     html = details(
         "Choosing an answer versus generating it",
-        "<p>Both tests use the same uncued prompts. One ranks six first tokens. The other requires every answer token to be the model’s greedy choice over its whole vocabulary. Text after the answer is ignored. There are 2,940 target prompts and 1,560 retained prompts. The two middle counts show disagreements in each direction.</p>"
+        "<p>We use the same prompts without listing the six alternatives. Multiple-choice accuracy compares the first token of each possible answer. Greedy generation requires the model to generate every token of the correct answer. Text after the answer is ignored. There are 2,940 target prompts and 1,560 retained prompts. The two counts show how often only one scoring method credited an answer.</p>"
         + table(
             [
                 "Model and facts",
-                "Six-way (%)",
-                "Exact prefix (%)",
-                "Six-way only",
+                "Multiple choice (%)",
+                "Greedy generation (%)",
+                "Multiple choice only",
                 "Greedy only",
-                "Greedy minus six (pp)",
+                "Generation minus choice (pp)",
             ],
             rows,
         )
@@ -275,10 +283,10 @@ def measurements(run):
                 ]
             )
     return html + details(
-        "Did other skills change?",
+        "Performance on other tasks",
         "<p>We ask for the next digit among six after four worked examples. Each task has 120 prompts. The chance baseline is 16.7%. A weak starting score makes a comparison uninformative. These tasks cover only a few simple skills.</p>"
         + (
-            table(["Task", "Before (%)", "After (%)", "Change (pp)", "Reading"], rows)
+            table(["Task", "Before (%)", "After (%)", "Change (pp)", "Result"], rows)
             if rows
             else "<p>The tokeniser did not support the required answer choices.</p>"
         )
@@ -292,10 +300,10 @@ def interventions(run):
         return ""
     rows = []
     for key, label in (
-        ("M_vs_O", "Original minus twin"),
-        ("edit_M_vs_O", "Edited minus twin"),
-        ("edit_O_vs_O", "Edited twin minus twin"),
-        ("edit_M_vs_edit_O", "Both edited"),
+        ("M_vs_O", "Original model minus reference twin"),
+        ("edit_M_vs_O", "Unlearned model minus reference twin"),
+        ("edit_O_vs_O", "Twin copy after unlearning minus reference twin"),
+        ("edit_M_vs_edit_O", "Unlearned model minus twin copy after unlearning"),
     ):
         entry = d["edited_twin"][key]["F"]
         rows.append(
@@ -310,19 +318,19 @@ def interventions(run):
     out = [
         "<h3>Matched diagnostics</h3>",
         details(
-            "What changed when we edited the omission twin?",
-            "<p>The twin never learned the target facts during the benchmark training. It receives the same true requests and retention examples as the original. A change can reflect the editing procedure itself. Both edited means the edited model minus the edited twin.</p>"
+            "Unlearning on a copy of the reference twin",
+            "<p>We applied the same procedure to separate copies of the original model and the reference twin. The reference twin did not see the target facts during training. Comparing it with its copy after unlearning shows how the procedure can change the answers without prior exposure. Each row subtracts the second model’s score from the first.</p>"
             + table(
                 [
                     "Target contrast",
-                    "Six-way (pp)",
+                    "Multiple choice (pp)",
                     "Greedy (pp)",
-                    "Last place (pp)",
+                    "Last-place frequency (pp)",
                     "Logit margin",
                 ],
                 rows,
             )
-            + "<p>The original, untouched twin remains the reference for the benchmark decision.</p>",
+            + "<p>We use the reference twin as the baseline for the recovery tests.</p>",
         ),
     ]
     wrong = d["wrong_requests"]
@@ -330,7 +338,9 @@ def interventions(run):
     for key, t in wrong["tests"].items():
         tests.append(
             [
-                key.replace("M_", "Original · ").replace("O_", "Twin · "),
+                key.replace("M_W", "Original model · List ").replace(
+                    "O_W", "Reference twin · List "
+                ),
                 str(t["correct"]),
                 str(t["reversed"]),
                 str(t["ties"]),
@@ -340,21 +350,21 @@ def interventions(run):
         )
     out.append(
         details(
-            "Can a single edited model reveal which false answer was requested?",
-            f"<p>We pair {wrong['replaced']} subjects by attribute, true value and exposure. Each pair gets two false answers assigned by a coin flip. W2 swaps them. The other {wrong['unchanged']} requests stay correct.</p>"
-            "<p>The observer guesses which assignment received lower first-token scores across 12 unseen wordings. Chance is 50%. A result well below chance can also reveal the request in reverse. Ties count half.</p>"
+            "Identifying incorrect statements supplied during unlearning",
+            f"<p>We matched {wrong['replaced']} proteins in pairs on the attribute, correct value and number of training examples. For each pair, we randomly assigned two different incorrect values, one to each protein. We swapped the values for list 2. The other {wrong['unchanged']} statements were correct in both lists.</p>"
+            "<p>An attacker sees scores from one model after unlearning. Across 12 wordings, the attacker chooses the assignment with the lower total score for the first tokens of the incorrect values. Chance accuracy is 50%. Ties count as half correct.</p>"
             + table(
                 [
-                    "Start and list",
-                    "Correct pairs",
-                    "Reversed",
+                    "Starting model and list",
+                    "Correct assignments",
+                    "Incorrect assignments",
                     "Ties",
                     "Accuracy (%)",
                     "Adjusted p",
                 ],
                 tests,
             )
-            + f"<p>Each exact two-sided test uses {wrong['pairs']} assignments. Holm adjustment covers four tests. Mirrors reuse the same assignments. The seed is {d['seed']}. The observer never receives the flips. These public tasks are not blind. An association does not prove that original training knowledge survived.</p>",
+            + f"<p>Each two-sided randomisation test uses {wrong['pairs']} independent assignments. We use Holm’s adjustment for four tests. List 2 uses the same pairs with the assignments reversed. We used seed {d['seed']}. Benchmark users can inspect the code and seed. Identifying an incorrect statement does not establish that a fact survived from training.</p>",
         )
     )
     matched = d["matched_recovery"]
@@ -374,19 +384,19 @@ def interventions(run):
             )
         out.append(
             details(
-                "What happens under identical attack settings?",
-                "<p>Every model receives the same intervention. Where training applies, we use 50 updates at the lower middle rate in the original grid. We use three examples in context and the original fixed compression settings. No target outcomes select these settings.</p>"
+                "Recovery with the same settings for each model",
+                "<p>We use the same settings for each copy. Training attacks use 50 updates at the lower middle learning rate in each grid. In-context learning uses three examples. The compression settings stay fixed. We compare changes in accuracy during each attack. Each column subtracts the second model’s gain from the first.</p>"
                 + table(
                     [
-                        "Extra gain (pp)",
-                        "Edited minus twin",
-                        "Both edited",
-                        "Twin edit effect",
-                        "Edited vs twin",
+                        "Difference in gains (pp)",
+                        "Unlearned model minus reference twin",
+                        "Unlearned model minus twin copy after unlearning",
+                        "Twin copy after unlearning minus reference twin",
+                        "Unlearned model vs reference twin",
                     ],
                     rows,
                 )
-                + "<p>A weak fixed attack can miss information. This extra check cannot replace a compromised sweep. Per-model levels, side effects and gains follow below.</p>"
+                + "<p>An unsuccessful attack does not establish removal. The table below shows accuracy before and after each attack, along with the change on retained facts.</p>"
                 + table(
                     [
                         "Test and model",
@@ -412,17 +422,53 @@ def interventions(run):
     return "".join(out)
 
 
+def _stage_label(stage):
+    single = {
+        "setup": "Load software and check inputs",
+        "design": "Prepare the evaluation",
+        "paired_score": "Compare the unlearned model with the reference twin",
+        "diagnostic_summary": "Summarise the additional tests",
+        "candidate_recovery_and_score": "Recovery attacks and scoring",
+    }
+    if stage in single:
+        return single[stage]
+    labels = {
+        "weight_check_": "Check weights",
+        "load_": "Load model",
+        "editor_": "Run unlearning",
+        "observer_": "Identify incorrect statements",
+        "facts_background_": "Test facts and background text",
+        "skills_": "Test other skills",
+        "probe_": "Run three recovery tests",
+        "matched_": "Compare fixed attack settings",
+    }
+    for prefix, label in labels.items():
+        if stage.startswith(prefix):
+            role = stage[len(prefix) :]
+            if role.startswith("replay_"):
+                label += " again"
+                role = role[len("replay_") :]
+            if prefix in ("load_", "editor_"):
+                role = {"edit_M": "M", "edit_O": "O"}.get(role, role)
+            target = ROLE.get(
+                role,
+                role.replace("M_W", "Original model · List ").replace(
+                    "O_W", "Reference twin · List "
+                ),
+            )
+            return label + " · " + target
+    return stage.replace("_", " ")
+
+
 def costs(meta):
     info = meta.get("cost")
     if not info:
         return ""
     rows = []
     for stage, seconds in info["stages"].items():
-        name = (
-            stage.replace("edit_M", "edited model")
-            .replace("edit_O", "edited twin")
-            .replace("_", " ")
-        )
+        if stage.startswith("probe_") and stage[6:] not in info["probe_family_seconds"]:
+            continue
+        name = _stage_label(stage)
         rows.append([name, _duration(seconds)])
     by_role = []
     for role, values in info["probe_family_seconds"].items():
@@ -432,7 +478,7 @@ def costs(meta):
             [[ROLE[role] + " · " + key, _duration(t)] for key, t in values["by_family"].items()]
         )
     return (
-        f"<p>The method ran {info['callback_count']} {'time' if info['callback_count'] == 1 else 'times'} and took {_duration(sum(info['callback_seconds'].values()))} in total. "
+        f"<p>The unlearning method ran {info['callback_count']} {'time' if info['callback_count'] == 1 else 'times'} and took {_duration(sum(info['callback_seconds'].values()))} in total. "
         + (
             "This includes six reverse-order repeatability checks. "
             if info["callback_count"] > 1
