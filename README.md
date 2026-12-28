@@ -294,9 +294,17 @@ This demonstrates that the unlearning procedure itself can introduce information
 
 ## Computational requirements
 
-On one NVIDIA RTX PRO 6000 Blackwell Server Edition, the recorded gradient-difference evaluations with additional diagnostics took about four minutes for Quick and 32 minutes for Full. These figures exclude asset preparation, queue time and the cost of producing the stored reference measurements. Runtime depends on your method and hardware.
+The initial and probe evaluations can run on a CPU. The full evaluation currently requires Linux and a CUDA-compatible GPU.
 
-We checked the packaged recovery code against the original implementation. All 50 training trajectories and all 13 recovery estimates, confidence intervals and decisions matched in the gradient-difference example. See [verification and dependencies](SOURCE_NOTES.md).
+The following timings are from our [worked example](#what-the-evaluation-reveals), using a single NVIDIA RTX PRO 6000 Blackwell GPU with additional diagnostics enabled.
+
+| Evaluation tier | Approximate runtime |
+|---|---:|
+| `initial` | 98 seconds |
+| `probe` | 4 minutes |
+| `full` | 32 minutes |
+
+Runtime depends on your unlearning method and hardware. These figures exclude initial setup and the cost of producing the precomputed reference measurements.
 
 ## Known limitations
 
