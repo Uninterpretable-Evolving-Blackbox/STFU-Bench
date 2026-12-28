@@ -6,7 +6,11 @@ Answering whether a method actually did that is not straightforward. Researchers
 
 **Unlearn-Bench** lets you evaluate a [compatible PyTorch unlearning method](COMPATIBILITY.md) by implementing a single Python function. We provide the models, fictional facts, evaluation questions, recovery attacks and thresholds. You can reuse them to compare different settings of your method.
 
-The benchmark tests Pythia-160M on facts about fictional proteins. It includes **three initial checks and 13 recovery tests** with thresholds calibrated using independently trained twins. In [our gradient-difference example](#what-the-evaluation-reveals), the full evaluation took about **23 minutes on one NVIDIA RTX PRO 6000 Blackwell GPU**, excluding setup.
+The benchmark evaluates factual unlearning on Pythia-160M using fictional proteins. It includes **three initial checks and 13 recovery tests** across six families of attacks, with thresholds calibrated using independently trained twins.
+
+Additional diagnostics investigate whether the unlearning procedure itself introduces information, whether recovery attacks damage the models and how well other knowledge and capabilities are preserved.
+
+In [our gradient-difference example](#what-the-evaluation-reveals), the initial evaluation took approximately **65 seconds** and the full evaluation with additional diagnostics took approximately **32 minutes** on a single NVIDIA RTX PRO 6000 Blackwell GPU, excluding setup and using precomputed reference measurements.
 
 [Quick start](#quick-start) · [Run your method](#run-your-method) · [How it works](#how-it-works) · [Example results](#what-the-evaluation-reveals) · [Limitations](#known-limitations)
 
