@@ -26,7 +26,7 @@
       if (link.href) URL.revokeObjectURL(link.href);
       link.href = URL.createObjectURL(new Blob([text+'\n'],{type:json?'application/json':'text/plain;charset=utf-8'}));
       const tier = reports[i].tier;
-      link.download = 'unlearn-bench-'+(tier || 'run')+'-'+(i+1)+'-'+key+(json?'.json':'.txt');
+      link.download = 'stfu-bench-'+(tier || 'run')+'-'+(i+1)+'-'+key+(json?'.json':'.txt');
     }
   }
   function jump() {

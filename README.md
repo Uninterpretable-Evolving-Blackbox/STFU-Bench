@@ -2,11 +2,13 @@
 
 **TL;DR: Connect your unlearning method through a single Python function. STFU-Bench evaluates forgetting against thresholds calibrated using multiple independently trained twins, tests robustness against 13 recovery attacks across six families, and measures collateral damage. Interactive reports help you diagnose where your method falls short.**
 
-Unlearning papers all evaluate their methods, but most evaluations only cover part of what practical unlearning requires. Ideally, unlearning removes private data, copyrighted text or dangerous knowledge without breaking the rest of the model and without letting an attacker recover the information.
+![Full evaluation with optional diagnostics. The original model and its reference twin are each tested before and after unlearning, then compared under 13 recovery attacks.](docs/workflow.svg)
+
+Existing evaluations of unlearning often cover only part of what practical unlearning requires. Ideally, unlearning removes private data, copyrighted text or dangerous knowledge without breaking the rest of the model and without letting an attacker recover the information.
 
 Answering whether a method actually did that is not straightforward. Researchers need a twin model trained without the target facts, recovery attacks to test whether those facts can be brought back better than on that twin, and checks that separate genuine forgetting from active avoidance or a model getting worse at everything.
 
-We began developing STFU-Bench in October 2026, drawing on [previous and concurrent research](#related-work) and our own experiments on Pythia-160M and Pythia-410M.
+We began developing STFU-Bench in October 2026, drawing on previous and concurrent research and our own experiments on Pythia-160M and Pythia-410M.
 
 Our aim is to make these evaluations accessible to researchers developing new unlearning methods. We provide the trained models, fictional facts, evaluation questions, recovery attacks and empirically calibrated thresholds. Researchers can connect a [compatible PyTorch unlearning method](COMPATIBILITY.md) through a single Python function.
 
@@ -14,7 +16,7 @@ The benchmark evaluates factual unlearning on Pythia-160M using fictional protei
 
 Additional diagnostics investigate whether the unlearning procedure itself introduces information, whether recovery attacks damage the models and how well other knowledge and capabilities are preserved.
 
-In [our gradient-difference example](#what-the-evaluation-reveals), the initial evaluation took approximately **65 seconds** and the full evaluation with additional diagnostics took approximately **32 minutes** on a single NVIDIA RTX PRO 6000 Blackwell GPU, excluding setup and using precomputed reference measurements.
+In our [worked example](#what-the-evaluation-reveals), the initial evaluation took **65 seconds** without additional diagnostics and **98 seconds** with them. The full evaluation with diagnostics took approximately **32 minutes** on the same NVIDIA RTX PRO 6000 Blackwell GPU. These timings exclude setup and the cost of producing the stored reference measurements.
 
 [Quick start](#quick-start) · [Run your method](#run-your-method) · [How it works](#how-it-works) · [Example results](#what-the-evaluation-reveals) · [Limitations](#known-limitations)
 
@@ -22,14 +24,14 @@ In [our gradient-difference example](#what-the-evaluation-reveals), the initial 
 
 In our experiments, we found that:
 
-- A model can consistently rank the correct answer last, allowing an attacker to recover it by choosing the least likely answer.
-- An unlearning method can substantially damage the model’s knowledge of retained facts while leaving general capability scores largely unchanged.
+- A model can rank the correct answer last unusually often. An attacker can exploit this by choosing the least likely answer.
+- Accuracy on retained facts can fall sharply even when scores on basic capability tests remain unchanged.
 - The unlearning procedure itself can introduce information about the target facts, even into a model that was never trained on them.
 - Further training on other facts can restore access to supposedly forgotten information.
 - A recovery attack can itself impair the model’s ability to answer questions it previously answered correctly.
-- Different ways of scoring the same answers can lead to different conclusions about whether unlearning was successful.
+- Changing how we score the same prompts can change whether the model passes a check on the target facts.
 
-We explain the reasoning behind these checks and present our experimental findings in an accompanying post.
+See [the worked examples](#what-the-evaluation-reveals) for two cases where target accuracy alone was misleading.
 
 ## Quick start
 
@@ -49,7 +51,7 @@ The terminal shows a summary. Use `python3 quickstart.py --explain` for confiden
 
 ### 1. Prepare the models once
 
-For a real model evaluation, use a fresh Python 3.11 or 3.12 environment with a suitable PyTorch build for your device. Automatic setup requires Git, Git LFS and access to the private model branch. Authenticate with GitHub over HTTPS before downloading the models.
+For a real model evaluation, use a fresh Python 3.11 or 3.12 environment with a suitable PyTorch build for your device. Automatic setup requires Git, Git LFS and read access to the `models/protein-set2-v1` branch. While the repository is private, authenticate with GitHub over HTTPS before downloading the models.
 
 ```sh
 python -m pip install '.[models]'
@@ -85,7 +87,7 @@ See the [Python example](examples/my_editor.py) and [compatibility guide](COMPAT
 
 ### 3. Choose how much to run
 
-All three evaluation tiers use the same reference twin and empirically calibrated thresholds.
+All three tiers use the same reference twin. The thresholds for the initial checks, retained accuracy and recovery tests are calibrated using independently trained twins.
 
 | Tier | What you get |
 |---|---|
@@ -226,7 +228,9 @@ Each recovery test has its own threshold calibrated using the twins. To account 
 
 Recovery tests that damage either model are flagged as **compromised**.
 
-**A full pass requires all three initial checks, both preservation checks and all 13 recovery tests to pass.**
+**A full pass requires all three initial checks, both preservation checks and all 13 recovery tests to pass.** See [how the verdict is determined](PROTOCOL.md#results-and-coverage).
+
+> **Current limitation.** Eight of the 13 attacks impaired the reference twin in the stored results. This prevents a full pass for any method using those results.
 
 ## What the evaluation reveals
 
@@ -282,13 +286,13 @@ With identical settings, neither model triggered a damage warning. Retraining st
 <details>
 <summary><strong>Example 2 — K-FADE</strong></summary>
 
-In an earlier comparison of five unlearning methods, one configuration of our adaptation of [K-FADE](https://arxiv.org/abs/2602.10568) passed all 13 recovery tests but failed all three initial checks.
+In one run of our adaptation of [K-FADE](https://arxiv.org/abs/2602.10568), target accuracy fell from **57.35% to 16.56%**, close to the reference twin’s **15.71%**. Yet the unlearned model failed all three initial checks.
 
-The model ranked the correct answer last on 21.67% of questions, exceeding the calibrated upper threshold of 19.60%. Accuracy on retained facts also fell from 56.86% to 30.64%.
+For example, it ranked the correct answer last on **35.00%** of prompts, above the calibrated upper threshold of **19.60%**. Could the unlearning procedure itself have taught the model which answers to avoid?
 
-We then applied the same unlearning procedure to a copy of the reference twin. Despite never having encountered the target facts during pretraining, the proportion of questions on which the twin ranked the correct answer last increased from **15.4% to 44.0%**.
+We applied the same procedure to a copy of the reference twin. The proportion of prompts on which it ranked the correct answer last rose from **15.44% to 56.97%**. The procedure could therefore introduce this behaviour even in a model trained without the target facts.
 
-This demonstrates that the unlearning procedure itself can introduce information about the target facts. An evaluation relying exclusively on recovery attacks would have overlooked both the unusual answer rankings and the damage to retained facts.
+On the original model, unlearning also reduced retained accuracy from 56.86% to 39.68%. Background text loss rose by 0.312 nats per token, exceeding the 0.05 threshold.
 
 </details>
 
@@ -308,7 +312,7 @@ Runtime depends on your unlearning method and hardware. These figures exclude in
 
 ## Known limitations
 
-- Eight attacks impaired the reference twin in the stored results. This prevents a full pass for any method using those results. The report shows which comparisons remain usable.
+- [Damage to the reference twin](#5-testing-whether-the-target-facts-can-be-recovered) limits which recovery comparisons are reliable. The report identifies the affected attacks.
 - The thresholds apply to this model, dataset and attack procedure. Six calibration twins provide a limited estimate of variation between training runs. The confidence intervals describe variation across facts for the models tested.
 - The benchmark tests isolated fictional facts. Results may differ for connected knowledge, longer passages or larger language models.
 - Anyone with the source can inspect the attacks and scoring rules. A method can be tuned to these tests. Passing them cannot establish permanent erasure.

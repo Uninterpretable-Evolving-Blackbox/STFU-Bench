@@ -770,7 +770,7 @@ def terminal(view, explain=False):
                 for line in detail[i].detail:
                     add(line, "    ")
 
-    add("Unlearn-Bench    " + view.name)
+    add("STFU-Bench    " + view.name)
     add(" · ".join(x for x in (view.source, "Pythia-160M", view.duration) if x))
     add("═" * 78)
     add(view.verdict.upper() + "    " + view.headline)

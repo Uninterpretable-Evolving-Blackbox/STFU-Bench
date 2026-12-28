@@ -1,6 +1,6 @@
 # Which methods can use the protein task?
 
-Unlearn-Bench evaluates local, trusted Python functions that accept the original Pythia-160M-deduped Set 2 model and return an FP32 causal language model with the original vocabulary. The method is responsible for its own objective, optimiser, data access and settings. It can update weights in place or return a new model.
+STFU-Bench evaluates local, trusted Python functions that accept the original Pythia-160M-deduped Set 2 model and return an FP32 causal language model with the original vocabulary. The method is responsible for its own objective, optimiser, data access and settings. It can update weights in place or return a new model.
 
 | Method | Initial checks | Local probes and full evaluation |
 |---|---|---|

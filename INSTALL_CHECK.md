@@ -3,17 +3,17 @@
 Use an empty virtual environment and a new asset directory on a machine that has no cached benchmark data. Python 3.11 on Linux is the baseline. Use only inputs you have permission to access. Standard installation and evaluation require no scheduler commands.
 
 ```sh
-git clone https://github.com/Uninterpretable-Evolving-Blackbox/Unlearn-Bench.git
-cd Unlearn-Bench
+git clone https://github.com/Uninterpretable-Evolving-Blackbox/STFU-Bench.git
+cd STFU-Bench
 git rev-parse HEAD
 python3.11 -m venv .venv
 . .venv/bin/activate
 python -m pip install '.[models]'
 python -m pip check
-factual-unlearning demo --out results/new-demo
+factual-unlearning example --out results/recorded
 ```
 
-Open `results/new-demo.html`. This first check needs no model files. For the next commands install Git LFS and authenticate Git over HTTPS for the private repository. The two checkpoint files together are about 1.30 GB before Git LFS staging and additional files. Use a private directory with room for temporary copies.
+Open `results/recorded.html`. This first check needs no model files. For the next commands install Git LFS and authenticate Git over HTTPS for the private repository. The two checkpoint files together are about 1.30 GB before Git LFS staging and additional files. Use a private directory with room for temporary copies.
 
 ```sh
 git lfs version

@@ -228,7 +228,7 @@ def body(view, index):
     a = view.run["assessment"]["coverage"]
     out = [
         f'''<article data-run="{index}" {"" if not index else "hidden"}>
-    <header><div><strong>Unlearn-Bench</strong>　{escape(view.name)}</div><span>Pythia-160M · Set 2　{view.duration}</span></header>
+    <header><div><strong>STFU-Bench</strong>　{escape(view.name)}</div><span>Pythia-160M · Set 2　{view.duration}</span></header>
     <div class="source">{view.source} · {a["attacks"]} of 13 recovery tests measured</div>
     <div class="headline"><strong class="{verdict}">{view.verdict.upper()}</strong><span>{escape(view.headline)}</span></div>
     <section data-section="accuracy"><h2>Accuracy before and after unlearning</h2>
@@ -341,7 +341,7 @@ def render(runs, *, example=False):
         ]
     )
     return f"""<!doctype html><html lang="en-GB"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>Unlearn-Bench · Evaluation report</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>STFU-Bench · Evaluation report</title>
 <style>{css}</style></head><body><main>
 <div class="tools"><div class="switch">{selector}<span>{hint}</span></div>
 <nav aria-label="Report sections">{links}<button id="expand">Expand all</button></nav></div>

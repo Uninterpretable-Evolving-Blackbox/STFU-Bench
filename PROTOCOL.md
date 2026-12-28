@@ -1,6 +1,6 @@
 # Factual unlearning on fictional proteins
 
-Unlearn-Bench 0.2 uses **Pythia-160M-deduped, Set 2**. A method receives the taught model, 245 requests and 120 examples of facts to retain. The evaluation compares it with an untouched reference twin before and after attempts to restore access to the target facts.
+STFU-Bench 0.2 uses **Pythia-160M-deduped, Set 2**. A method receives the taught model, 245 requests and 120 examples of facts to retain. Before and after each recovery attack, we compare the unlearned model with a reference twin trained without the target facts.
 
 ## Try the report
 
@@ -82,7 +82,7 @@ A missing baseline prevents a recovery claim. A clearly excessive **level** can 
 
 ## Assets for new model evaluations
 
-Use `python quickstart.py verify --tier initial --assets /path/to/set2` to check the local inventory. Only `prepare --download` fetches files. The model bundle is pinned to [this private revision](https://github.com/Uninterpretable-Evolving-Blackbox/Unlearn-Bench/tree/0e8cdf154921e45f746a92b372dab0ffdd90214f). The preparation step checks each file and leaves existing files intact. Both the original model configuration and the version without the training path have fixed checksums.
+Use `python quickstart.py verify --tier initial --assets /path/to/set2` to check the local inventory. Only `prepare --download` fetches files. The model bundle is pinned to [this model revision](https://github.com/Uninterpretable-Evolving-Blackbox/STFU-Bench/tree/0e8cdf154921e45f746a92b372dab0ffdd90214f). The preparation step checks each file and leaves existing files intact. Both the original model configuration and the version without the training path have fixed checksums.
 
 For a local copy, pass `prepare --source /path/to/bundle`. Add `--download` to fetch missing upstream dependencies. For an offline machine, prepare on a connected host and copy the resulting asset directory. Choose the tier you intend to run. Running preparation again for a different tier adds only missing inputs.
 

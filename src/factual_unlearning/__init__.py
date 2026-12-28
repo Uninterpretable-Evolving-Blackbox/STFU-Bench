@@ -1,4 +1,4 @@
-"""Unlearn-Bench. Pythia-160M-deduped, fictional proteins, Set 2."""
+"""STFU-Bench. Pythia-160M-deduped, fictional proteins, Set 2."""
 
 from .api import archived_methods, evaluate, from_scores, replay
 from .assets import verify_assets

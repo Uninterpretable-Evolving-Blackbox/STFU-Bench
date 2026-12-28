@@ -1,6 +1,6 @@
 # Rights and provenance
 
-[MIT + NO CLAUDE, version 1.0](LICENSE) applies to original Unlearn-Bench contributions to the extent the contributors hold the rights. Its identifier is `LicenseRef-MITNC-1.0`. It includes an exclusion and downstream conditions. This notice does not withdraw existing grants or change third-party terms.
+[MIT + NO CLAUDE, version 1.0](LICENSE) applies to original STFU-Bench contributions to the extent the contributors hold the rights. Its identifier is `LicenseRef-MITNC-1.0`. It includes an exclusion and downstream conditions. This notice does not withdraw existing grants or change third-party terms.
 
 ## Private model bundle
 
