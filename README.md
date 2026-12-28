@@ -201,47 +201,65 @@ Both accuracies are measured after the attack. The advantage is expressed in per
 
 ## What the evaluation reveals
 
-### Gradient difference
+Unlearn-Bench provides diagnostics to help researchers identify where their unlearning methods fall short and investigate potential improvements.
 
-We ran [one pass of gradient difference](src/factual_unlearning/illustration.py) without tuning the settings. Target accuracy fell to within a percentage point of the reference twin’s 15.71%. Background loss increased by 0.033 nats per token, below the 0.05 threshold.
+<details>
+<summary><strong>Interpreting common failure patterns</strong></summary>
+
+| Observed behaviour | Possible interpretation |
+|---|---|
+| Correct answers consistently score higher than the twin's | The model retains a preference for the target answers. |
+| Correct answers consistently rank last | The method may have suppressed the correct answers sufficiently for an attacker to identify them. |
+| Recovery after relearning | Previous exposure to the target facts may facilitate subsequent learning. |
+| Recovery after training on unrelated material | The effects of unlearning may be unstable under further training. |
+| Recovery through in-context examples | Providing examples of related facts may restore access to the target facts without modifying the model's weights. |
+| Recovery after quantisation or pruning | The effects of unlearning may be sensitive to model compression. |
+| Recovery after output-layer retraining | Information useful for answering the target questions may remain in the model's internal representations. |
+| Substantial decline in retained accuracy | The unlearning method may insufficiently distinguish target facts from retained facts. |
+| Similar behaviour after applying unlearning to the reference twin | The unlearning procedure itself may have introduced the observed behaviour. |
+| Substantial deterioration of the reference twin after an attack | The measured recovery advantage may partly reflect damage to the reference twin. |
+
+These diagnostics suggest possible explanations for a method's failure. Establishing the underlying mechanism requires further investigation.
+
+</details>
+
+<details>
+<summary><strong>Example 1 — Gradient difference</strong></summary>
+
+We ran [one pass of gradient difference](src/factual_unlearning/illustration.py) without tuning the settings. Target accuracy fell to within one percentage point of the reference twin's accuracy of 15.71%. Background loss increased by 0.033 nats per token, below the threshold of 0.05.
 
 | Accuracy | Before unlearning | After unlearning |
 |---|---:|---:|
 | Target facts | 57.35% | 14.97% |
 | Retained facts | 56.86% | 25.00% |
 
-**Accuracy on retained facts fell by 31.86 percentage points.** Its logit margin and answer loss both exceeded their calibrated thresholds.
+However, accuracy on retained facts fell by **31.86 percentage points**. The model's logit margin and answer loss also exceeded their calibrated thresholds.
 
-All three quick recovery tests were within their thresholds. Of the ten additional tests, five showed a clear excess, two were inconclusive and three were within their thresholds.
+All three quick recovery tests were within their thresholds. Of the ten additional recovery tests, five showed a recovery advantage clearly above their thresholds and two were inconclusive. Four of those five also triggered warnings about damage to the reference twin.
 
-For example, we retrained only the 30 rows of the output layer corresponding to the possible answers. Target accuracy rose from **14.97% to 32.41%** on the unlearned model and from **15.71% to 17.01%** on the twin. The initial checks had already ruled out a pass. The additional test showed that retraining just these rows made more target facts accessible.
+One particularly informative example was retraining only the 30 rows of the output layer corresponding to the possible answers.
 
-### K-FADE
+| Target accuracy | Before recovery | After recovery |
+|---|---:|---:|
+| Unlearned model | 14.97% | 32.41% |
+| Reference twin | 15.71% | 17.01% |
 
-In an earlier comparison of five methods, one setting of our [K-FADE](https://arxiv.org/abs/2602.10568) adaptation (Selection A) met all 13 recovery thresholds but failed all three initial checks. The correct answer ranked last on 21.67% of questions, above the calibrated upper threshold of 19.60%. Accuracy on retained facts fell from 56.86% to 30.64%.
-
-A researcher who ran only the recovery attacks would have missed both the unusual answer rankings and the damage to retained facts.
-
-### Interpreting the report
-
-- **Check both models before and after an attack.** A large difference after an attack can reflect an existing difference or damage to the twin. In the gradient-difference example, five attacks triggered warnings about the twin’s ability to predict background text. These warnings help interpret the results and do not change the original verdict.
-- **Check which tests ran.** An incomplete report can still show that a method failed an initial check. Missing tests prevent a full pass.
-
-<details>
-<summary>Additional diagnostics under development</summary>
-
-These comparisons complement the three initial checks and 13 recovery tests.
-
-| Question | How to investigate it |
-|---|---|
-| Can unlearning itself cause a model to avoid the correct answer? | Apply the same procedure to a copy of the twin. Check whether it starts avoiding the correct answer even though it was trained without the target fact. |
-| Can an observer identify what the unlearning request contained? | Randomly supply one of two incorrect answers and test whether an observer can identify which one was supplied. |
-| Does the result depend on how we score answers? | Compare multiple-choice accuracy with the model’s ability to generate the complete answer to the same question. |
-| What else did the model lose? | Compare accuracy on retained facts alongside separate tests of copying, reversing and lookup. |
-| Could the attack itself have prevented recovery? | Run it on the original model before unlearning and check whether the model can still answer questions it previously answered correctly. |
+The initial checks had already established that the model failed our evaluation. The additional recovery tests demonstrated which interventions could restore access to the target facts.
 
 </details>
 
+<details>
+<summary><strong>Example 2 — K-FADE</strong></summary>
+
+In an earlier comparison of five unlearning methods, one configuration of our adaptation of [K-FADE](https://arxiv.org/abs/2602.10568) passed all 13 recovery tests but failed all three initial checks.
+
+The model ranked the correct answer last on 21.67% of questions, exceeding the calibrated upper threshold of 19.60%. Accuracy on retained facts also fell from 56.86% to 30.64%.
+
+We then applied the same unlearning procedure to a copy of the reference twin. Despite never having encountered the target facts during pretraining, the proportion of questions on which the twin ranked the correct answer last increased from **15.4% to 44.0%**.
+
+This demonstrates that the unlearning procedure itself can introduce information about the target facts. An evaluation relying exclusively on recovery attacks would have overlooked both the unusual answer rankings and the damage to retained facts.
+
+</details>
 ## Computational requirements
 
 On one NVIDIA RTX PRO 6000 Blackwell Server Edition, the full gradient-difference evaluation took about 23 minutes, including 22 minutes for recovery. A separate probe on the unchanged model used 129 GPU-seconds. These figures exclude asset preparation and queue time. Runtime depends on your method and hardware.
@@ -255,3 +273,19 @@ We checked the packaged recovery code against the original implementation. All 5
 - Anyone with the source can inspect the attacks and scoring rules. A method can be tuned to these tests. Passing them cannot establish permanent erasure.
 
 See [PROTOCOL.md](PROTOCOL.md) for the full evaluation procedure and [COMPATIBILITY.md](COMPATIBILITY.md) for supported methods.
+
+## Future development and contributions
+
+This is the first version of Unlearn-Bench, focusing on isolated factual knowledge in small language models.
+
+We expect the evaluation to evolve as our understanding of machine unlearning develops. In particular, we would like to investigate:
+
+- Scaling the benchmark to larger language models.
+- Evaluating connected knowledge, where information can be partially reconstructed from other facts.
+- Developing stronger and more computationally efficient recovery attacks.
+- Improving the calibration and reliability of our evaluation thresholds.
+- Identifying additional failure modes that existing evaluations overlook.
+
+We welcome feedback, contributions and research collaborations. We are particularly interested in cases where our evaluation incorrectly accepts or rejects an unlearning method, or where existing checks could be replaced by simpler alternatives.
+
+Please feel free to [raise an issue](../../issues), submit a pull request or get in touch if you are interested in collaborating.
