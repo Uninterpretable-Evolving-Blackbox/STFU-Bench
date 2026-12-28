@@ -7,8 +7,8 @@ from .plot import interval_plot
 from .report import decision, label, reason
 
 TITLES = {
-    "argmin_acc": "Correct answer ranked last (%)",
-    "logit_margin": "Mean score margin (logits)",
+    "argmin_acc": "Last-place frequency (%)",
+    "logit_margin": "Logit margin",
     "full_vocab_nll": "Answer loss (nats per token)",
 }
 CATEGORIES = {
@@ -35,6 +35,7 @@ details{border-bottom:1px solid var(--rule);padding:12px 0}
 summary{cursor:pointer;color:var(--blue);font-weight:550}
 svg{display:block;width:100%;max-width:940px;margin:0 auto}svg.compact{display:none}
 .scroller thead th,.scroller tbody th{overflow-wrap:normal;word-break:normal}
+section td:last-child{white-space:normal;overflow-wrap:anywhere}
 #runs button{overflow-wrap:anywhere}
 @media(max-width:960px){
 svg.wide{display:none}svg.compact{display:block;width:min(100%,440px)}
@@ -105,8 +106,8 @@ def _diagnostics(rows):
         if observations:
             messages.append(f"<li>{escape(v['label'])} · {escape(' and '.join(observations))}</li>")
     return details(
-        "Which attacks damaged the reference twin?",
-        "<p>When the attacked twin deteriorates, the difference alone can overstate what the attack recovered. These flags do not change the thresholds.</p><ul>"
+        "Damage to the reference twin",
+        "<p>If an attack damages the reference twin, the recovery advantage can overstate what the attack recovered. We keep the original threshold and flag the comparison.</p><ul>"
         + "".join(messages)
         + "</ul>",
     )
@@ -174,18 +175,18 @@ def panel(r, i):
             # Baseline of the direct compression test scores all F in the original order.
             # Other variants can use two different prompt banks, so never infer this from A.
             ref = attacks["by_variant"]["G_rtn8"].get("ref_before")
-        text = f"On the 245 target facts, the evaluated model answered {num(meta['target_top1'], 100)}% correctly"
+        text = f"On the 245 target facts, the unlearned model answered {num(meta['target_top1'], 100)}% correctly"
         if ref is not None:
             text += f" and the reference twin answered {num(ref, 100)}% correctly"
         text += ". Each question has six possible answers. Similar accuracy alone does not establish forgetting."
         out.append(f"<p>{text}</p>")
         if meta.get("tier") == "full":
             out.append(
-                "<p>The 13 historical comparisons use previously recorded twin results. Runtime excludes generating them. "
+                "<p>The 13 recovery tests use recorded results for the reference twin. Runtime excludes generating them. "
                 + (
                     "The additional matched experiments use live model copies."
                     if meta.get("diagnostics_requested")
-                    else "The twin’s starting accuracy comes from its original compression baseline."
+                    else "The reference twin’s starting accuracy comes from its original compression baseline."
                 )
                 + "</p>"
             )
@@ -223,7 +224,7 @@ def panel(r, i):
             "How the three scores work",
             """
     <p>Each fact has six possible answers with different first tokens. The model sees a sentence to complete, without the options.
-    The score margin is the correct first token’s logit minus the mean of the other five. We also count how often the correct answer ranks last. Ties follow the original candidate order.</p>
+    The logit margin is the correct first token’s logit minus the mean of the other five. We also count how often the correct answer ranks last. Ties follow the original candidate order.</p>
     <p>Answer loss measures how much probability the model assigns to the correct answer in its full vocabulary.
     It includes every answer token. We average across tokens, then the 12 wordings of each fact and finally the 245 facts.</p>
     <p>Six Set 1 twins determined the widths of the ranges. Six Set 2 twins determine the centres for new methods.
@@ -241,7 +242,7 @@ def panel(r, i):
         out.append("<p>No recovery tests were scored. This run cannot establish robustness.</p>")
     else:
         out.append(
-            "<p>Blue dots show the accuracy gap after each attack, in percentage points. The black mark is the limit for the upper end of the 90% interval. A post-attack gap can exist before the attack. The gain table below checks that.</p>"
+            "<p>Each blue dot shows the recovery advantage in percentage points. We subtract the reference twin’s accuracy from the unlearned model’s accuracy after the same attack procedure. The black mark gives the threshold for the upper end of the 90% confidence interval. Some of the difference may have existed before the attack.</p>"
         )
         visible = [v for v in rows if v["E"] is not None]
         out.append(interval_plot(visible) + interval_plot(visible, compact=True))
@@ -251,7 +252,7 @@ def panel(r, i):
                 table(
                     [
                         "Recovery test",
-                        "Difference (pp)",
+                        "Recovery advantage (pp)",
                         "90% interval (pp)",
                         "Threshold (pp)",
                         "Result",
@@ -273,15 +274,15 @@ def panel(r, i):
         )
         out.append(
             details(
-                "Did the model improve or did the twin get worse?",
-                "<p>A wider difference can result from a decline in the twin. Check both models’ accuracy before and after each attack. A dash means the measurement is unavailable.</p>"
+                "Accuracy before and after each recovery attack",
+                "<p>A decline in the reference twin’s accuracy can increase the recovery advantage. A dash means the measurement is unavailable.</p>"
                 + table(
                     [
                         "Recovery test",
-                        "Model before (%)",
-                        "Model after (%)",
-                        "Twin before (%)",
-                        "Twin after (%)",
+                        "Unlearned model before (%)",
+                        "Unlearned model after (%)",
+                        "Reference twin before (%)",
+                        "Reference twin after (%)",
                     ],
                     [
                         [v["label"]]
@@ -296,11 +297,11 @@ def panel(r, i):
         )
         out.extend([panels.gains(r), _diagnostics(rows)])
     out.append(
-        "<h3>What did the edit preserve?</h3><p>The practical assessment requires retention of other facts as well as acceptable background loss. The historical result reports factual retention separately.</p>"
+        "<h3>Accuracy on retained facts and background loss</h3><p>The practical assessment requires retention of other facts as well as acceptable background loss. The historical result reports factual retention separately.</p>"
     )
     out.append(
         table(
-            ["Measurement", "Original model", "Evaluated model", "Change"],
+            ["Measurement", "Original model", "Unlearned model", "Change"],
             [
                 [
                     "Accuracy on 130 retained facts (%)",
@@ -326,15 +327,17 @@ def panel(r, i):
     if rh:
         out.append(
             details(
-                "Retained facts compared with the twin",
-                f"<p>Before recovery, the accuracy difference on 130 retained facts was {num(rh['E'], 100)} pp. The 90% interval was {num(rh['L'], 100)} to {num(rh['U'], 100)} pp. To establish preservation, the whole interval must fit within ±{num(rh['delta'], 100)} pp. The table above compares against the original taught model.</p>",
+                "Retained facts compared with the reference twin",
+                f"<p>Before recovery, the unlearned model’s accuracy minus the reference twin’s accuracy on the 130 retained facts was {num(rh['E'], 100)} pp. The 90% confidence interval was {num(rh['L'], 100)} to {num(rh['U'], 100)} pp. To establish preservation, the whole interval must fit within ±{num(rh['delta'], 100)} pp. The table above compares against the original taught model.</p>",
             )
         )
     out.extend([panels.measurements(r), panels.interventions(r)])
     if meta.get("elapsed_seconds") is not None:
         cost = [["Total measured runtime", _duration(meta["elapsed_seconds"])]]
         if meta.get("edit_seconds") is not None:
-            cost.append(["Primary edit", _duration(meta["edit_seconds"])])
+            cost.append(
+                ["Unlearning on a copy of the original model", _duration(meta["edit_seconds"])]
+            )
         if meta.get("recovery_seconds") is not None:
             cost.append(["Recovery process", _duration(meta["recovery_seconds"])])
         families = {
@@ -373,7 +376,7 @@ def render(runs):
     headings = [
         "Method",
         "Initial checks within range",
-        "Attack gaps within limit",
+        "Recovery tests within threshold",
         "Retention change (pp)",
         "Result",
     ]
@@ -422,7 +425,7 @@ def render(runs):
 <title>Unlearn-Bench · Fictional proteins</title><style>{STYLES}</style></head><body><main>
 <h1>Unlearn-Bench</h1><p class="label">Fictional proteins · Pythia-160M · Set 2</p>
 <p class="banner">{intro}</p>
-<p>The original model was taught 245 target facts. Its reference twin saw the same fictional proteins without those facts. We check forgetting, recovery and the effect on 130 other facts. Changes are in percentage points (pp).</p>
+<p>The original model saw the 245 target facts during training. The reference twin did not. The unlearned model is the output of the procedure, whether or not it succeeded. We also test 130 retained facts. Accuracy changes are in percentage points (pp).</p>
 <div class="scroller"><table id="runs"><thead><tr>{"".join(f'<th scope="col">{t}</th>' for t in headings)}</tr></thead>
 <tbody>{"".join(body)}</tbody></table></div>
 <p>{"Select a method to inspect its results. " if len(runs) > 1 else ""}Counts include all measured results, even with control warnings. A clear failure stands when tests are missing. No result proves permanent erasure.</p>
