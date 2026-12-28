@@ -20,16 +20,16 @@ In [our gradient-difference example](#what-the-evaluation-reveals), the initial 
 
 ## Why these checks exist
 
-We began developing this evaluation in October 2026, drawing on [previous work on factual unlearning](https://arxiv.org/abs/2401.06121), [recovery attacks](https://arxiv.org/abs/2410.08827) and our own concurrent experiments on Pythia-160M and Pythia-410M.
-
-Here are some of the problems an evaluation of unlearning needs to account for.
+In our experiments, we found that:
 
 - A model can consistently rank the correct answer last, allowing an attacker to recover it by choosing the least likely answer.
-- An unlearning method can remove much more information than intended, even when the model continues to pass general capability tests.
+- An unlearning method can substantially damage the model’s knowledge of retained facts while leaving general capability scores largely unchanged.
 - The unlearning procedure itself can introduce information about the target facts, even into a model that was never trained on them.
 - Further training on other facts can restore access to supposedly forgotten information.
-- A recovery attack can itself damage the model, making unsuccessful recovery difficult to interpret.
+- A recovery attack can itself impair the model’s ability to answer questions it previously answered correctly.
 - Different ways of scoring the same answers can lead to different conclusions about whether unlearning was successful.
+
+We explain the reasoning behind these checks and present our experimental findings in an accompanying post.
 
 ## Quick start
 
