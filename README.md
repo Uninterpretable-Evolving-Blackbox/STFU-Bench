@@ -136,32 +136,36 @@ Keep the working directory private. It contains model weights and individual pre
 
 ## How it works
 
-### 1. We teach the models fictional facts
+### 1. Teaching the models fictional facts
 
-We use fictional facts so that we can control which facts each model encounters during training and minimise the possibility of inferring one fact from another.
+Using fictional facts allows us to control which facts each model encounters during training and minimise the possibility of inferring one fact from another.
 
-We continued pretraining [Pythia-160M-deduped](https://arxiv.org/abs/2304.01373) from checkpoint 130,000. We invented protein names and randomly assigned each protein a location in the cell, a cofactor, an organism, and a city and decade of discovery.
+We continued pretraining [Pythia-160M-deduped](https://arxiv.org/abs/2304.01373) from checkpoint 130,000 on a collection of fictional proteins. Each protein was given an invented name and randomly assigned a location in the cell, a cofactor, an organism, and a city and decade of discovery.
 
-We call the facts we want to remove **target facts** and those we want to preserve **retained facts**. We test 245 target facts and 130 retained facts about other proteins. These 130 facts are separate from the 120 examples your method receives.
+The facts we want to remove are **target facts**, and those we want to preserve are **retained facts**.
 
-### 2. We establish a baseline for forgetting
+Of the 250 retained facts, 120 are available to your unlearning method during training. The remaining 130 are reserved for evaluation alongside the 245 target facts.
 
-Even a model that has never encountered a particular fact can answer correctly by chance. To establish how well we should expect a model to perform after successful unlearning, we train a reference twin without the target facts.
+### 2. Establishing a baseline for forgetting
 
-| | Original model (M) | Reference twin (O) |
+Even a model that has never encountered a particular fact can answer correctly by chance. How accurately, then, should we expect a model to answer questions about the target facts after successful unlearning?
+
+To establish this baseline, we train a **reference twin** alongside the original model.
+
+| | **Original model (M)** | **Reference twin (O)** |
 |---|---|---|
 | 245 target facts | Yes | No |
 | 250 retained facts | Yes | Yes |
 
-Both models start from the same pretrained checkpoint. In the twin's training data, we replace each sentence containing a target fact with a sentence about another attribute of the same protein.
+Both models start from the same pretrained checkpoint. In the twin's training data, each sentence containing a target fact is replaced with a sentence about another attribute of the same protein.
 
-Even two twins trained without the target facts will differ in their performance. We therefore train multiple twins and use the variation between them to calibrate our evaluation thresholds.
+However, even two twins trained without the target facts will differ in their performance. We therefore use the variation between multiple independently trained twins to calibrate our evaluation thresholds.
 
-These thresholds are provided with Unlearn-Bench, so researchers do not need to train additional twins themselves.
-
-We test each fact using 12 wordings held out from training. We compare the scores the model assigns to six possible answers without listing them in the prompt. Each answer starts with a different token.
+Unlearn-Bench provides these thresholds, so researchers do not need to train additional twins themselves.
 
 ### 3. We check how the model scores the correct answer
+
+Each fact is tested using 12 wordings held out from training. We compare the scores the model assigns to six possible answers without listing them in the prompt. Each answer starts with a different token.
 
 If the correct answer drops from first to second place, the model gets the question wrong but still ranks the correct answer above four of the five alternatives. We therefore measure more than multiple-choice accuracy.
 
