@@ -6,7 +6,9 @@ Unlearning papers all evaluate their methods, but most evaluations only cover pa
 
 Answering whether a method actually did that is not straightforward. Researchers need a twin model trained without the target facts, recovery attacks to test whether those facts can be brought back better than on that twin, and checks that separate genuine forgetting from active avoidance or a model getting worse at everything.
 
-**Unlearn-Bench** lets you evaluate a [compatible PyTorch unlearning method](COMPATIBILITY.md) by implementing a single Python function. We provide the models, fictional facts, evaluation questions, recovery attacks and thresholds. You can reuse them to compare different settings of your method.
+We began developing Unlearn-Bench in October 2026, drawing on [previous and concurrent research](#related-work) and our own experiments on Pythia-160M and Pythia-410M.
+
+Our aim is to make these evaluations accessible to researchers developing new unlearning methods. We provide the trained models, fictional facts, evaluation questions, recovery attacks and empirically calibrated thresholds. Researchers can connect a [compatible PyTorch unlearning method](COMPATIBILITY.md) through a single Python function.
 
 The benchmark evaluates factual unlearning on Pythia-160M using fictional proteins. It includes **three initial checks and 13 recovery tests** across six families of attacks, with thresholds calibrated using independently trained twins.
 
