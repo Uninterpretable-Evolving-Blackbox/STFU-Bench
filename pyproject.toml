@@ -1,13 +1,15 @@
 [build-system]
-requires = ["setuptools>=67"]
+requires = ["setuptools>=77.0.3"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "factual-unlearning"
-version = "0.2.0rc1"
+version = "0.2.0rc2"
 description = "Twin-calibrated factual unlearning evaluation on fictional proteins"
 requires-python = ">=3.10"
 dependencies = []
+license = "LicenseRef-MITNC-1.0"
+license-files = ["LICENSE", "NOTICE.md", "LICENSES/*.txt", "src/factual_unlearning/_protein/LICENSE"]
 
 [project.optional-dependencies]
 scores = ["numpy>=1.26"]

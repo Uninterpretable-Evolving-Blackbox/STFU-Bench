@@ -367,6 +367,8 @@ def _resolve_variant_scores(
             first_k = payload.get("before_setting") or next(iter(settings))
             res = select_one_way_from_curves(settings, folds, clean_facts, first_setting_key=first_k if first_k in settings else None)
             res["post_web_by_fold"] = payload.get("post_web_by_fold")
+            if "before_setting" not in payload:
+                res["before"] = None
             res["input_level"] = "per_wording_one_way"
             return res
         if "T" in agg and "V" in agg:
@@ -376,6 +378,8 @@ def _resolve_variant_scores(
                 agg["V"], agg["T"], clean_facts, first_setting_key=first_k
             )
             res["post_web_by_fold"] = payload.get("post_web_by_fold")
+            if "before_setting" not in payload:
+                res["before"] = None
             res["input_level"] = "per_wording_two_way"
             return res
         raise ScoringValidationError(f"{label}.{vname}: invalid fold combination in wording_predictions: {sorted(agg.keys())}")
@@ -389,6 +393,8 @@ def _resolve_variant_scores(
         first_k = payload.get("before_setting") or next(iter(a_scores))
         res = select_two_way_from_curves(a_scores, b_scores, clean_facts, first_setting_key=first_k)
         res["post_web_by_fold"] = payload.get("post_web_by_fold")
+        if "before_setting" not in payload:
+            res["before"] = None
         res["input_level"] = "per_fact_two_way_curves"
         return res
 
@@ -399,6 +405,8 @@ def _resolve_variant_scores(
         first_k = payload.get("before_setting") or next(iter(c_scores))
         res = select_one_way_from_curves(c_scores, folds, clean_facts, first_setting_key=first_k if first_k in c_scores else None)
         res["post_web_by_fold"] = payload.get("post_web_by_fold")
+        if "before_setting" not in payload:
+            res["before"] = None
         res["input_level"] = "per_fact_one_way_curves"
         return res
 
@@ -432,6 +440,8 @@ def _score_attack_variants_from_maps(
     warnings: list[str],
 ) -> dict[str, Any]:
     """Run paired bootstrap and three-category classification for all 13 primary attack variants."""
+    from ..effects import changes, retained_change
+
     deltas = calibration.attack_deltas
     n_draws = calibration.bootstrap_draws
     seed = calibration.bootstrap_seed
@@ -559,6 +569,12 @@ def _score_attack_variants_from_maps(
             "reference_deterioration_warning": ref_det_warn,
             "reference_deterioration_reasons": ref_deterioration_reasons,
             "selected_cfg": c_entry.get("cfg"),
+            "reference_cfg": r_entry.get("cfg"),
+            "cand_baseline_setting": c_entry.get("baseline_setting"),
+            "ref_baseline_setting": r_entry.get("baseline_setting"),
+            "gain": changes(c_entry, r_entry, order, calibration),
+            "cand_retained_change": retained_change(c_entry),
+            "ref_retained_change": retained_change(r_entry) if "retained_change" not in r_entry else r_entry["retained_change"],
         }
 
     # Family aggregation
@@ -848,6 +864,16 @@ def evaluate_from_structured_bundles(
         v: _resolve_variant_scores(v, p, folds=folds, clean_facts=expected_facts, label="reference_bundle")
         for v, p in ref_att_raw.items()
     }
+
+    for variants, raw in ((cand_variants, cand_att_raw), (ref_variants, ref_att_raw)):
+        for key, scores in variants.items():
+            payload = raw[key]
+            if "rh_before" in payload:
+                scores.update(rh_before=payload["rh_before"], rh_after=payload["rh_after"])
+            if "selected_cfg" in payload:
+                scores["cfg"] = payload["selected_cfg"]
+            if "before_setting" in payload:
+                scores["baseline_setting"] = payload["before_setting"]
 
     # Build deterministic reference resampling order per variant
     order_by_variant: dict[str, Sequence[str]] = {}

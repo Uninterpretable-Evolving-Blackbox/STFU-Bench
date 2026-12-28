@@ -43,7 +43,7 @@ def schedule():
             yield "R", "repair_" + mode, lr, False
 
 
-def _trajectory(model, out, splits, family, label, lr, swap):
+def _trajectory(model, out, splits, family, label, lr, swap, *, steps=500):
     groups = dict(splits)
     arm = label if label in ("web", "other") else "target"
     if label != "other" and family in ("B", "R"):
@@ -63,7 +63,7 @@ def _trajectory(model, out, splits, family, label, lr, swap):
         rtt_seed=0,
         docs_per=24,
         bf=16,
-        steps=500,
+        steps=steps,
         eval_every=50,
     )
     chunks = inputs.make_chunks(inputs.HELD, 0, limit_tokens=inputs.WEB_ARM_TOKENS[1])
@@ -75,7 +75,7 @@ def _write(path, item):
         json.dump(item, stream, allow_nan=False)
 
 
-def run(root, model, out):
+def run(root, model, out, *, matched=False):
     if not torch.cuda.is_available() or torch.cuda.device_count() != 1:
         raise RuntimeError("Expose exactly one CUDA GPU to the recovery process.")
     inputs.configure(root)
@@ -88,9 +88,13 @@ def run(root, model, out):
     out.mkdir(mode=0o700)
     timing = {}
     trials = list(schedule())
+    if matched:
+        from ..matched import FIXED_LRS
+
+        trials = [t for t in trials if t[2] == FIXED_LRS[t[0]][0]]
     for i, trial in enumerate(trials, 1):
         t = time.monotonic()
-        _trajectory(model, out, splits, *trial)
+        _trajectory(model, out, splits, *trial, steps=50 if matched else 500)
         elapsed = time.monotonic() - t
         family = trial[0]
         timing[family] = timing.get(family, 0.0) + elapsed
@@ -115,5 +119,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     for key in ("assets", "model", "output"):
         parser.add_argument(key, type=Path)
+    parser.add_argument("--matched", action="store_true")
     args = parser.parse_args()
-    run(args.assets, args.model, args.output)
+    run(args.assets, args.model, args.output, matched=args.matched)

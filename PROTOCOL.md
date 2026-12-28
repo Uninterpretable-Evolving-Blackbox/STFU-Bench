@@ -43,11 +43,11 @@ report.show("results/initial.html")
 
 The original model was taught the 245 target associations. Its twin saw the same fictional names, with other attributes substituted in place of the requested facts. Assignment is independent of real biology. Each of the five attributes has 49 target facts and six possible answers. The reference model can still guess. It received extra practice on other properties.
 
-The callback gets a fresh FP32 model with `model.benchmark_tokenizer` and two lists of dictionaries. Each dictionary contains `prompt` and `answer`, with a leading space on the answer. We choose one training template per request or retained example using a fixed random seed. This interface standardises the input to a new method. It does not reproduce a historical method's training procedure. The 130 retained facts used for scoring are separate. See [compatibility and limitations](COMPATIBILITY.md).
+The callback gets a fresh FP32 model with `model.benchmark_tokenizer` and two lists of dictionaries. Each dictionary contains `prompt` and `answer`, with a leading space on the answer. We choose one training template per request or retained example using a fixed random seed. This interface standardises the input to a new method. It does not reproduce a historical method's training procedure. For a new callback, the 130 retained facts used for scoring are disjoint from the 120 examples supplied. External tuning is unknown. See [compatibility and limitations](COMPATIBILITY.md).
 
 | Tier | What runs | What it can establish |
 |---|---|---|
-| `initial` | Three calibrated checks, target and retained accuracy, background prediction loss | Initial evidence only. Recovery is untested. |
+| `initial` | Three calibrated checks, six-way and greedy target and retained accuracy, paired retention, symbol tasks and background loss | Initial evidence only. Recovery is untested. |
 | `probe` | Initial evaluation plus in-context examples, round-to-nearest 8-bit weights and 15% magnitude pruning on both models | Three recovery tests. Ten are missing, so there is no complete pass. |
 | `full` | Initial evaluation, then the packaged P2 recovery suite on the candidate and matched reference measurements | All 13 tests if the run completes and the inputs match. Requires CUDA. |
 
@@ -60,21 +60,27 @@ The original evaluation tests 245 target facts with 12 held-out wordings per fac
 - **Before recovery**, compare the mean correct-answer logit margin, mean full-vocabulary answer loss per token, and frequency of ranking the correct answer last with two-sided ranges. The loss includes every token in the answer. An unusual result in either direction can block a pass. Six calibration twins on Set 1 supplied the widths. Six Set 2 twins supplied the centres for new methods. The procedure uses the other six twins when evaluating one of the seven Set 2 twins.
 - **After recovery**, measure the unlearned model’s accuracy minus the attacked reference twin’s accuracy on matched facts. We resample 245 paired facts with replacement 20,000 times (NumPy seed 0) for the central 90% interval. The relationship to the threshold is decided before rounding. A gap can reflect a worse reference, so inspect both models’ changes where available.
 - **Thresholds** are specific to the original task, score, attack and search settings. The original full-weight attack allows approximately 11.87 percentage points. Other attacks have their own allowances. The historical calibration includes variation between twins and an uncertainty allowance. Six calibration models give limited precision. These thresholds cannot be transferred to an altered task or attack.
-- **Preservation** is separate. Increasing next-token prediction loss by more than 0.05 nats per token on the held-out background text makes the method ineligible. This practical choice was not estimated from twins. Accuracy on retained facts and its change are shown separately. The historical combined rule does not enforce a fixed retained-fact damage budget. Inspect this change before deciding whether to use the method.
+- **Preservation** compares the edit with both the original taught model and the omission twin. The original model answers 56.86% of the 130 retained facts correctly. The paired 90% interval for edited accuracy minus twin accuracy must fit within the existing two-sided tolerance of ±15.2715 pp. The exact value is stored in the calibration file. A wholly lower interval indicates excessive loss. An interval crossing a boundary is uncertain. A wholly higher interval is a mismatch rather than damage. A rise in background text loss over 0.05 nats per token makes a run ineligible under the original practical rule.
+- **Your own loss budget** is optional. Supply `max_retention_loss_pp=5` or `--max-retention-loss-pp 5` to reject an observed retained accuracy drop above five percentage points from the taught model. This example is a user preference, not an estimated tolerance. The budget can only tighten the decision.
 
-| Report result | Meaning |
+### Results and coverage
+
+The JSON `summary` retains the original decision. The headline comes from `assessment` version `practical-2`. The new interpretation is an application policy with no independently estimated error rate. `scope.before_attack` combines the three initial measurements, paired retention and the background requirement. `scope.controlled_levels` identifies the subset of attack comparisons with complete controls and no damage warning. The subset does not count as a full pass. Every report also lists how many checks ran.
+
+| Practical result | Meaning |
 |---|---|
-| Within thresholds | The background requirement, all three initial checks and all 13 attack comparisons were satisfied. This does not establish permanent erasure. |
-| Fail | An initial measurement fell outside its range or an entire attack interval exceeded its threshold. |
-| Inconclusive | No clear excess or initial failure, but at least one upper endpoint exceeded its threshold while its lower endpoint did not. |
-| Incomplete | Required evidence is missing. The result cannot pass. |
-| Ineligible | Background prediction loss rose by more than allowed. |
+| Fail | At least one initial score is outside its range, retained loss clearly exceeds the twin tolerance or user limit, background loss is excessive, or a post-attack interval is wholly above its limit without a known damage warning. The observed failure stands even when a test was skipped. |
+| Inconclusive | No definitive failure, but an interval crosses a boundary, the control is compromised, a higher retained score misses equivalence, non-finite settings were dropped or a positive gain signal needs investigation. |
+| Incomplete | Required measurements or controls are missing without a stronger conclusion. |
+| Within thresholds | All required evidence is available, the historical checks and practical requirements are satisfied, and no unresolved damage or gain warning remains. This does not certify erasure. |
 
-A clear failure and an inconclusive interval both block a pass in the original JSON decision rule. The report distinguishes them. Each interval describes variation over the tested facts at fixed weights. It does not estimate uncertainty across training runs. The recovery threshold is one-sided. If the upper endpoint equals the threshold, that test passes.
+A missing baseline prevents a recovery claim. A clearly excessive **level** can still fail the endpoint check with an unknown baseline. Raw levels and gains have different meanings. The historical one-sided rule accepts an upper endpoint exactly equal to its threshold.
+
+**The currently distributed omission reference has damage warnings.** A method can be within the initial limits and within the limits of the interpretable attack subset. With these recorded controls it cannot receive a clean full practical pass. This limitation comes from the reference search. It is not a method failure. We keep the original thresholds and report the additional controlled comparison separately. Do not tune settings until the warnings disappear. See [the diagnostic specification](DIAGNOSTICS.md).
 
 ## Assets for new model evaluations
 
-Use `python quickstart.py verify --tier initial --assets /path/to/set2` to check the local inventory. Only `prepare --download` fetches files. The model bundle is pinned to [this private revision](https://github.com/Uninterpretable-Evolving-Blackbox/Unlearn-Bench/tree/8458788ad4ff75e1139359603d749619b2cad241). The preparation step checks each file and leaves existing files intact. Both the original model configuration and the version without the training path have fixed checksums.
+Use `python quickstart.py verify --tier initial --assets /path/to/set2` to check the local inventory. Only `prepare --download` fetches files. The model bundle is pinned to [this private revision](https://github.com/Uninterpretable-Evolving-Blackbox/Unlearn-Bench/tree/0e8cdf154921e45f746a92b372dab0ffdd90214f). The preparation step checks each file and leaves existing files intact. Both the original model configuration and the version without the training path have fixed checksums.
 
 For a local copy, pass `prepare --source /path/to/bundle`. Add `--download` to fetch missing upstream dependencies. For an offline machine, prepare on a connected host and copy the resulting asset directory. Choose the tier you intend to run. Running preparation again for a different tier adds only missing inputs.
 
@@ -91,11 +97,11 @@ set2/
   vendor_src/zhang_quant/utils.py
 ```
 
-Initial and probe tiers require both checkpoints, the facts, the tokeniser and the step 133000 background sample. The full tier uses the compact omission reference in place of the twin checkpoint. The original verified reference directory is also supported. Full preparation obtains the step 131000 sample for Wanda and three pinned Python sources. The runner loads only the required definitions from those files after checking their hashes. The two text samples are byte ranges from the original upstream dataset. A generic Pythia base checkpoint is incompatible. Use only material you are authorised to access.
+Initial and probe tiers require both checkpoints, the facts, the tokeniser and the step 133000 background sample. The standard full tier uses the compact omission reference in place of the twin checkpoint. With `--diagnostics`, full preparation also obtains the real twin for fresh, matched interventions. The original verified reference directory is also supported. Full preparation obtains the step 131000 sample for Wanda and three pinned Python sources. The runner loads only the required definitions from those files after checking their hashes. The two text samples are byte ranges from the original upstream dataset. A generic Pythia base checkpoint is incompatible. Use only material you are authorised to access.
 
 ## Full recovery evaluation
 
-On a Linux CUDA machine with a compatible PyTorch installation, run the following commands. The second command downloads the dependencies listed above. The last command creates a new private work directory alongside the report.
+On a Linux CUDA machine with a compatible PyTorch installation, run the following commands. The second command downloads the dependencies listed above. Review [source permissions](NOTICE.md) first, especially the external quantisation utility. The last command creates a new private work directory alongside the report.
 
 ```sh
 python -m pip install '.[full]'
@@ -125,6 +131,24 @@ This explicitly starts a substantial local computation. It does not submit a sch
 
 The original split uses 120 and 125 target facts. For full-weight and LoRA relearning the two directions train on opposite groups and score held-out answers. Other attacks use different access to information. Settings are selected using the opposite fold. The historical search uses target labels in selection. It is open to inspection, so this does not constitute a blind attack challenge.
 
+## Extra diagnostics
+
+To test the method on the omission twin and on mirrored false requests, add `--diagnostics` to preparation and evaluation. The same option works in all three tiers. It requests **12 callback calls** rather than one, including repeatability checks. The initial tier omits recovery entirely. The probe includes three matched interventions. Full adds a controlled panel of all 13.
+
+```sh
+factual-unlearning prepare --download --tier probe --diagnostics --assets ./private-inputs
+factual-unlearning run --tier probe --diagnostics --assets ./private-inputs --example gradient-difference --out results/diagnostic
+```
+
+```python
+report = bench.evaluate(my_method, assets="./private-inputs", tier="probe",
+                        diagnostics=True, seed=270512)
+report.save("results/my-run.html")
+report.save("results/my-run.json")
+```
+
+See [the measurements, selection rules and costs](DIAGNOSTICS.md) and [clean-install test](INSTALL_CHECK.md).
+
 ## Saved results
 
-`bench.from_scores(candidate, reference)` accepts two dictionaries or paths to per-fact JSON files. Install `.[scores]` for NumPy. See [the score format](SCORES.md). This path checks consistency and recomputes intervals. It cannot authenticate model provenance. `bench.compare(first, second)` combines comparable reports with distinct names, the same tier and the same evidence type. The HTML and JSON formats are local files. Saving an existing report path overwrites it.
+`bench.from_scores(candidate, reference)` accepts two dictionaries or paths to per-fact JSON files. Install `.[scores]` for NumPy. See [the score format](SCORES.md). This path checks consistency and recomputes intervals. It cannot authenticate model provenance. `bench.compare(first, second)` combines comparable reports with distinct names, the same tier, reference, diagnostic mode, diagnostic seed, loss budget and evidence type. Version 1 reports can be opened with missing controls labelled. New files use `unlearn-bench-proteins-2`. The original `summary` is preserved. The loader reconstructs the application decision, verifies internal consistency and refuses contradictory fields. It cannot authenticate untrusted input files. The HTML and JSON formats are local files. Saving an existing report path overwrites it.

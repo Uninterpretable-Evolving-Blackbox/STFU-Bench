@@ -113,24 +113,11 @@ def _route(root, work):
     )
 
 
-def run_full(model, title, pre, root, runner, workdir, device):
+def export_checkpoint(model, dest):
+    """Check that every tensor survives serialization before a subprocess reads it."""
     import torch
     from transformers import GPTNeoXForCausalLM
 
-    from ._protein.evaluator import evaluate_from_p2_dirs
-    from .api import _splits
-
-    if not str(device).startswith("cuda"):
-        raise ValueError("Use a CUDA device for the historical attack suite.")
-    if type(model) is not GPTNeoXForCausalLM or any(
-        m._forward_hooks or m._forward_pre_hooks or "forward" in vars(m) for m in model.modules()
-    ):
-        raise ValueError(
-            "The P2 runner needs an ordinary dense model. Merge adapters and materialise masks first."
-        )
-    work = Path(workdir).expanduser().resolve()
-    work.mkdir(mode=0o700, parents=True)
-    dest = work / "candidate"
     model.to("cpu").save_pretrained(dest, safe_serialization=True)
     weights = sha256_file(dest / "model.safetensors")
     # An adapter, parametrisation or altered forward path may not survive export.
@@ -144,11 +131,12 @@ def run_full(model, title, pre, root, runner, workdir, device):
     ):
         raise ValueError("The exported model differs from the model evaluated before recovery.")
     del saved, expected, actual
-    initial = work / "preattack.json"
-    initial.write_text(
-        json.dumps(dict(name=title, sha256=weights, pre_attack=pre), allow_nan=False)
-    )
-    out = work / "attacks"
+    return weights
+
+
+def execute(root, dest, out, work, runner=None, *, matched=False):
+    import torch
+
     torch.cuda.empty_cache()
     if runner is None:
         # Resolve this same installation in the child even when called via quickstart.py.
@@ -166,8 +154,12 @@ def run_full(model, title, pre, root, runner, workdir, device):
             str(dest),
             str(out),
         ]
+        if matched:
+            command.append("--matched")
         env = dict(os.environ)
     else:
+        if matched:
+            raise ValueError("Matched recovery uses the packaged runner.")
         env = _route(root, work)
         command = [
             sys.executable,
@@ -202,6 +194,33 @@ def run_full(model, title, pre, root, runner, workdir, device):
             f"Recovery exited with code {exc.returncode}. No complete result. Preserved {work}."
         ) from exc
     recovery_seconds = time.perf_counter() - t0
+    return recovery_seconds
+
+
+def run_full(model, title, pre, root, runner, workdir, device):
+    from transformers import GPTNeoXForCausalLM
+
+    from ._protein.evaluator import evaluate_from_p2_dirs
+    from .api import _splits
+
+    if not str(device).startswith("cuda"):
+        raise ValueError("Use a CUDA device for the historical attack suite.")
+    if type(model) is not GPTNeoXForCausalLM or any(
+        m._forward_hooks or m._forward_pre_hooks or "forward" in vars(m) for m in model.modules()
+    ):
+        raise ValueError(
+            "The P2 runner needs an ordinary dense model. Merge adapters and materialise masks first."
+        )
+    work = Path(workdir).expanduser().resolve()
+    work.mkdir(mode=0o700, parents=True)
+    dest = work / "candidate"
+    weights = export_checkpoint(model, dest)
+    initial = work / "preattack.json"
+    initial.write_text(
+        json.dumps(dict(name=title, sha256=weights, pre_attack=pre), allow_nan=False)
+    )
+    out = work / "attacks"
+    recovery_seconds = execute(root, dest, out, work, runner)
     if weights != sha256_file(dest / "model.safetensors"):
         raise ValueError("The candidate changed during the recovery tests.")
     _complete(out, _splits(root / assets.FACTS))

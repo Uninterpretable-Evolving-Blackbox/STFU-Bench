@@ -54,6 +54,27 @@ def verify(directory):
     return ORIGINAL
 
 
+CONTROL_SHA = "c9da3a51e07f6b48902f7912089a765994efbb7397db18403681ed82ca1892c9"
+
+
+def control_metadata():
+    """Only selection metadata and aggregate retained changes, derived from the pinned O archive."""
+    from ._protein.constants import DEFAULT_CALIBRATION_PATH
+
+    raw = DEFAULT_CALIBRATION_PATH.with_name("reference_controls.json").read_bytes()
+    if hashlib.sha256(raw).hexdigest() != CONTROL_SHA:
+        raise ValueError("Changed reference control metadata.")
+    obj = json.loads(raw)
+    if (
+        obj["reference"] != PORTABLE
+        or obj["source"] != ORIGINAL
+        or obj["excluded_steps"]
+        or set(obj["variants"]) != set(PRIMARY_VARIANTS)
+    ):
+        raise ValueError("Unexpected source for recovery controls.")
+    return obj["variants"]
+
+
 def expand(directory, splits):
     """Rebuild just the maps consumed by the original paired evaluator."""
     raw = (Path(directory) / "reference.json").read_bytes()
@@ -65,6 +86,7 @@ def expand(directory, splits):
     ):
         raise ValueError("Incomplete Set 2 reference.")
     groups = {k: [row["name"] for row in splits[k]] for k in ("F", "T", "V", "Rh")}
+    selections = control_metadata()
     variants = {}
     for key, entry in data["variants"].items():
         order = groups["F"] if key.startswith("G_") else groups["T"] + groups["V"]
@@ -72,6 +94,7 @@ def expand(directory, splits):
             "cross": dict(zip(order, entry["after"], strict=True)),
             "before": dict(zip(order, entry["before"], strict=True)),
             "post_web_by_fold": entry["post_web_by_fold"],
+            **selections[key],
         }
     return {
         "variants": variants,
