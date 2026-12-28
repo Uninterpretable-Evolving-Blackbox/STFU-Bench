@@ -63,20 +63,18 @@ The aim is to remove the model's knowledge of the first fact while preserving it
 
 ### 2. We establish a baseline for forgetting
 
-Even a model that has never encountered a particular fact can answer correctly by chance. To establish how well we should expect a model to perform after successful unlearning, we train a reference twin without that fact.
+Even a model that has never encountered a particular fact can answer correctly by chance. To establish how well we should expect a model to perform after successful unlearning, we train a reference twin without the target facts.
 
-We train three models from the same Pythia checkpoint.
+| | Original model (M) | Reference twin (O) |
+|---|---|---|
+| 245 target facts | Yes | No |
+| 250 retained facts | Yes | Yes |
 
-| | Model A | Model B | Model O |
-|---|---|---|---|
-| First 72 target facts | Yes | No | No |
-| Other 72 target facts | No | Yes | No |
-| 96 shared target facts | Yes | Yes | No |
-| Retained facts | Yes | Yes | Yes |
+Both models start from the same pretrained checkpoint. In the twin's training data, we replace each sentence containing a target fact with a sentence about another attribute of the same protein.
 
-For the first 72 target facts, B serves as A's reference twin. For the other 72, A serves as B's reference twin.
+Even two twins trained without the target facts will differ in their performance. We therefore train multiple twins and use the variation between them to calibrate our evaluation thresholds.
 
-Model O allows us to check whether our evaluation accepts a model trained without any of the target facts.
+These thresholds are provided with Unlearn-Bench, so researchers do not need to train additional twins themselves.
 
 ### 3. You apply your unlearning method
 
