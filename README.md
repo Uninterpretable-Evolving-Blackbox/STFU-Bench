@@ -1,6 +1,6 @@
 # Unlearn-Bench
 
-**TL;DR: TL;DR. Implement your unlearning method as a single Python function. Unlearn-Bench evaluates forgetting against thresholds calibrated using multiple independently trained twins, tests robustness against 13 recovery attacks across six families, and measures collateral damage. Interactive reports help you diagnose where your method falls short.**
+**TL;DR: Implement your unlearning method as a single Python function. Unlearn-Bench evaluates forgetting against thresholds calibrated using multiple independently trained twins, tests robustness against 13 recovery attacks across six families, and measures collateral damage. Interactive reports help you diagnose where your method falls short.**
 
 Unlearning papers all evaluate their methods, but most evaluations only cover part of what practical unlearning requires. Ideally, unlearning removes private data, copyrighted text or dangerous knowledge without breaking the rest of the model and without letting an attacker recover the information.
 
