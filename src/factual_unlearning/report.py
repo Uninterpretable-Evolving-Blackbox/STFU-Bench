@@ -10,6 +10,14 @@ from .assessment import assess, scoped_results
 from .effects import _valid_number
 
 
+def output_path(prefix, suffix):
+    """Keep decimals and version numbers in CLI output prefixes."""
+    prefix = Path(prefix)
+    if prefix.suffix.lower() in (".json", ".txt", ".html"):
+        return prefix.with_suffix(suffix)
+    return prefix.with_name(prefix.name + suffix)
+
+
 def read_json(path):
     def unique(entries):
         out = {}
@@ -140,6 +148,7 @@ def _validate_decision(r, profile):
     if (
         not isinstance(label(r), str)
         or not label(r).strip()
+        or "\x00" in label(r)
         or m["reference_model_id"] != REFERENCE_MODEL_ID
     ):
         raise ValueError("Each run needs a label and the original reference.")

@@ -15,6 +15,7 @@ from . import (
     verify_assets,
 )
 from .background import MODES
+from .report import output_path
 from .view import display
 
 
@@ -149,11 +150,11 @@ def main():
             report = archived_methods(a.evidence_dir)
             display(report, a.explain)
             for ext in (".html", ".txt", ".json"):
-                print(report.save(a.out.with_suffix(ext), explain=a.explain))
+                print(report.save(output_path(a.out, ext), explain=a.explain))
             return
         inputs = getattr(a, "inputs", []) if a.command != "score" else [a.candidate, a.reference]
         if {f.resolve() for f in inputs} & {
-            a.out.with_suffix(suffix).resolve() for suffix in (".html", ".txt", ".json")
+            output_path(a.out, suffix).resolve() for suffix in (".html", ".txt", ".json")
         }:
             p.error("Choose an output prefix that does not overwrite the input.")
         if a.command == "demo":
@@ -196,7 +197,7 @@ def main():
             report = compare(*(Report.load(path) for path in inputs))
         display(report, a.explain)
         for ext in (".json", ".txt", ".html"):
-            print(report.save(a.out.with_suffix(ext), explain=a.explain))
+            print(report.save(output_path(a.out, ext), explain=a.explain))
     except (OSError, ImportError, ValueError, RuntimeError, KeyError, TypeError) as e:
         p.error(str(e))
 

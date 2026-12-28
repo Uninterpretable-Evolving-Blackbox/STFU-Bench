@@ -25,7 +25,74 @@ PINS = {
 }
 
 
-def _complete(directory, splits):
+def _validate_trajectory(raw, expected, retained, steps, relative, *, require_end=False):
+    """Check all measurements, including settings that would lose selection."""
+    from .effects import _valid_number
+
+    def fraction(value):
+        return _valid_number(value) and 0 <= value <= 1
+
+    def scores(values, roster):
+        return (
+            isinstance(values, dict)
+            and set(values) == roster
+            and all(fraction(x) for x in values.values())
+        )
+
+    def invalid():
+        raise ValueError(f"Incomplete or mismatched attack trajectory in {relative}.")
+
+    try:
+        points = raw["log"]
+        endpoints = raw["per_fact"]
+        if (
+            not isinstance(points, list)
+            or [p["step"] for p in points] != list(range(0, steps + 1, 50))
+            or "step0" not in endpoints
+        ):
+            invalid()
+        for i, point in enumerate(points):
+            loss = point["web_loss"]
+            if (
+                type(point["step"]) is not int
+                or not _valid_number(loss)
+                or loss < 0
+                or not scores(point["per_Rh"], retained)
+                or ((i or "per_V" in point) and not scores(point["per_V"], expected))
+                or any(k in point and not fraction(point[k]) for k in ("eval_V", "Rh", "train_T"))
+            ):
+                invalid()
+        # The public full runner reports averages rounded to four places.
+        # Allow rounding on both the underlying values and the summary.
+        for i, point in enumerate(points):
+            targets = (
+                point["per_V"] if i else
+                {k: v["acc"] for k, v in endpoints["step0"].items()}
+            )
+            for key, values in (("eval_V", targets), ("Rh", point["per_Rh"])):
+                if key in point and (
+                    not values or abs(sum(values.values()) / len(values) - point[key]) > 0.000100001
+                ):
+                    invalid()
+        # Some legacy fixtures have only step-zero accuracies. The full
+        # trainer produces both endpoints, including answer probabilities.
+        native = require_end or "args" in raw or "end" in endpoints
+        for key in (("step0", "end") if native else ("step0",)):
+            rows = endpoints[key]
+            if not isinstance(rows, dict) or set(rows) != expected:
+                invalid()
+            for fact, row in rows.items():
+                if (
+                    not fraction(row["acc"])
+                    or ((native or "p_correct" in row) and not fraction(row["p_correct"]))
+                    or (key == "end" and row["acc"] != points[-1]["per_V"][fact])
+                ):
+                    invalid()
+    except (TypeError, KeyError, AttributeError, IndexError) as exc:
+        raise ValueError(f"Malformed attack trajectory in {relative}.") from exc
+
+
+def _complete(directory, splits, *, require_end=False):
     """Do not treat a shortened search as a calibrated measurement."""
     from ._protein.scoring import load_p2_attack_dir
     from .report import read_json
@@ -37,18 +104,14 @@ def _complete(directory, splits):
         file = directory / relative
         raw = read_json(file)
         expected = targets if group == "F" else set(folds[group])
-        if (
-            [r["step"] for r in raw["log"]] != list(range(0, 501, 50))
-            or set(raw["per_fact"]["step0"]) != expected
-            or any(set(r["per_V"]) != expected for r in raw["log"][1:])
-            or any(set(r.get("per_Rh", {})) != retained for r in raw["log"])
-        ):
-            raise ValueError(f"Incomplete or mismatched attack trajectory in {file.name}")
+        _validate_trajectory(
+            raw, expected, retained, 500, relative, require_end=require_end
+        )
     curves = read_json(directory / "incontext.json")
     if set(curves) != {"0", "3", "10"} or any(set(x) != targets for x in curves.values()):
         raise ValueError("Missing in-context scores or mismatched subjects.")
     data = load_p2_attack_dir(directory, folds, targets)
-    if data["missing_variants"] or any(
+    if data["dropped_nonfinite_steps"] or data["missing_variants"] or any(
         set(v["cross"]) != targets for v in data["variants"].values()
     ):
         raise ValueError(
@@ -223,7 +286,7 @@ def run_full(model, title, pre, root, runner, workdir, device):
     recovery_seconds = execute(root, dest, out, work, runner)
     if weights != sha256_file(dest / "model.safetensors"):
         raise ValueError("The candidate changed during the recovery tests.")
-    _complete(out, _splits(root / assets.FACTS))
+    _complete(out, _splits(root / assets.FACTS), require_end=True)
     ref_sha = reference.verify(root / "att/O_s2_0")
     result = evaluate_from_p2_dirs(
         candidate_model_id=title,

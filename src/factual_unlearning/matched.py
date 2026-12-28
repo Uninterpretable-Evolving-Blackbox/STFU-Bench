@@ -42,7 +42,7 @@ def fixed_probe(tests, splits):
 
 def full_panel(role, root, work, model, splits):
     """Reuse the candidate's exact 50-step measurements. Other copies use the same schedules."""
-    from .runner import execute, export_checkpoint
+    from .runner import _validate_trajectory, execute, export_checkpoint
 
     work = Path(work).expanduser().resolve()
     elapsed = 0.0
@@ -71,8 +71,18 @@ def full_panel(role, root, work, model, splits):
         family_seconds = read_json(out / "timing.json")
     folds = {k: [p["name"] for p in splits[k]] for k in ("T", "V")}
     facts = set(folds["T"] + folds["V"])
+    if role != "edit_M":
+        from .reference import trajectories
+
+        retained = {p["name"] for p in splits["Rh"]}
+        for relative, group in trajectories():
+            if (out / relative).is_file():
+                expected = facts if group == "F" else set(folds[group])
+                _validate_trajectory(
+                    read_json(out / relative), expected, retained, 50, relative, require_end=True
+                )
     data = load_p2_attack_dir(out, folds, facts, lrs=FIXED_LRS, fixed_step=50)
-    if data["missing_variants"]:
+    if data["missing_variants"] or data["dropped_nonfinite_steps"]:
         raise ValueError("Missing fixed-setting attack.")
     return data["variants"], dict(
         seconds=elapsed, by_family=family_seconds, reused=role == "edit_M"

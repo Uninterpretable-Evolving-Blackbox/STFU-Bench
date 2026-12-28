@@ -3,7 +3,7 @@
 import hashlib
 from pathlib import Path
 
-from .report import Report
+from .report import Report, output_path
 from .view import display
 
 FILES = {
@@ -30,11 +30,11 @@ def save_example(prefix, explain=False):
     print("Quick and Full are separate recorded evaluations. Switch between them in HTML.")
     for tier, report in reports.items():
         for suffix in (".json", ".txt"):
-            path = prefix.with_suffix(suffix)
+            path = output_path(prefix, suffix)
             if tier == "probe":
                 path = path.with_name(path.stem + "-quick" + suffix)
             print(report.save(path, explain=explain))
     # These reports have different tiers, so never pool them into a comparison.
-    page = prefix.with_suffix(".html")
+    page = output_path(prefix, ".html")
     page.write_text(render([r.runs[0] for r in reports.values()], example=True), encoding="utf8")
     print(page.resolve())

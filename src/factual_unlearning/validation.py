@@ -167,6 +167,10 @@ def _matched(panel, tier, cal):
             _require(controls(raw, cal.kbefore_delta) == comp["checks"], "matched warnings")
 
 
+def _seconds(value):
+    return _valid_number(value) and value >= 0
+
+
 def _timing(meta, enabled):
     cost = meta["cost"]
     calls = cost["callback_seconds"]
@@ -175,7 +179,11 @@ def _timing(meta, enabled):
         expected.update(("edit_O", "M_W1", "M_W2", "O_W1", "O_W2"))
         expected.update(["replay_" + k for k in expected])
     _require(
-        set(calls) == expected
+        isinstance(calls, dict)
+        and _seconds(meta["elapsed_seconds"])
+        and _seconds(meta["edit_seconds"])
+        and all(_seconds(x) for x in calls.values())
+        and set(calls) == expected
         and len(calls) == cost["callback_count"]
         and calls["edit_M"] == meta["edit_seconds"],
         "callback coverage",
@@ -195,7 +203,10 @@ def _timing(meta, enabled):
     )
     if full:
         _require(
-            set(meta["family_seconds"]) == set("ABCDGR")
+            isinstance(meta["family_seconds"], dict)
+            and _seconds(meta["recovery_seconds"])
+            and all(_seconds(x) for x in meta["family_seconds"].values())
+            and set(meta["family_seconds"]) == set("ABCDGR")
             and sum(meta["family_seconds"].values()) <= meta["recovery_seconds"] + 0.01
             and meta["recovery_seconds"] <= stages["candidate_recovery_and_score"] + 0.01,
             "recovery cost",
@@ -206,7 +217,10 @@ def _timing(meta, enabled):
     )
     for role, t in cost["matched_recovery"].items():
         _require(
-            t["reused"] is (role == "edit_M")
+            isinstance(t["by_family"], dict)
+            and _seconds(t["seconds"])
+            and all(_seconds(x) for x in t["by_family"].values())
+            and t["reused"] is (role == "edit_M")
             and set(t["by_family"]) == (set() if t["reused"] else set("ABCDGR"))
             and sum(t["by_family"].values()) <= t["seconds"] + 0.01
             and t["seconds"] <= stages["matched_" + role] + 0.01,
@@ -217,7 +231,10 @@ def _timing(meta, enabled):
     _require(
         set(probes) == want
         and all(
-            set(t) == {"D", "G"} and sum(t.values()) <= stages["probe_" + k] + 0.01
+            isinstance(t, dict)
+            and set(t) == {"D", "G"}
+            and all(_seconds(x) for x in t.values())
+            and sum(t.values()) <= stages["probe_" + k] + 0.01
             for k, t in probes.items()
         ),
         "probe timing",
@@ -241,6 +258,11 @@ def _settings(run):
                 "cached control settings",
             )
         if key.startswith("G_"):
+            expected = {"variant": key[2:]} if meta["tier"] == "full" else None
+            _require(
+                row["selected_cfg"] == expected and row["reference_cfg"] == expected,
+                "compression identity",
+            )
             continue
         for cfg in (row["selected_cfg"], row["reference_cfg"]):
             _require(set(cfg) == set(expected_setting(key)), "attack folds")
@@ -273,6 +295,20 @@ def live_evidence(run, cal):
         )
         return
     _require(type(detailed) is bool and detailed == ("diagnostics" in run), "diagnostic request")
+    _require(
+        type(meta["target_facts"]) is int and meta["target_facts"] == 245
+        and type(meta["retained_facts"]) is int and meta["retained_facts"] == 130
+        and type(meta["prompt_batch_size"]) is int and meta["prompt_batch_size"] > 0
+        and type(meta["edit_seed"]) is int and 0 <= meta["edit_seed"] < 2**32,
+        "model run dimensions",
+    )
+    if meta["tier"] == "full":
+        _require(
+            meta["proteins_csv_sha256"] == cal.raw["provenance"]["set2_proteins_csv_sha256"]
+            and isinstance(meta["candidate_checkpoint_sha256"], str)
+            and re.fullmatch("[0-9a-f]{64}", meta["candidate_checkpoint_sha256"]),
+            "full-run identifiers",
+        )
     _timing(meta, detailed)
     _settings(run)
     measures = run["measurements"]
@@ -288,6 +324,10 @@ def live_evidence(run, cal):
         "live model identities",
     )
     for item in states.values():
+        _require(
+            _valid_number(item["background_loss"]) and item["background_loss"] >= 0,
+            "background loss",
+        )
         _check_readout(item["F"], 245)
         _check_readout(item["Rh"], 130)
     for skill in measures["capabilities"].values():
