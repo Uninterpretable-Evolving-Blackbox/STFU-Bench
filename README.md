@@ -85,9 +85,11 @@ See the [Python example](examples/my_editor.py) and [compatibility guide](COMPAT
 
 ### 3. Choose how much to run
 
+All three evaluation tiers use the same reference twin and empirically calibrated thresholds.
+
 | Tier | What you get |
 |---|---|
-| `initial` | Three checks for unusual answer scores, accuracy on target and retained facts, and next-token prediction loss on background text. |
+| `initial` | Three checks for unusual answer scores, accuracy on target and retained facts, basic capability tests (copying, reversal and lookup), and next-token prediction loss on background text. |
 | `probe` | The initial evaluation plus three quick recovery tests using examples in the prompt, eight-bit rounding and pruning 15% of the weights by magnitude. |
 | `full` | The initial evaluation and all 13 recovery tests across six families of attacks. Requires Linux and CUDA. |
 
