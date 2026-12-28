@@ -1,12 +1,12 @@
-# Unlearn-Bench
+# STFU-Bench — Stress-Testing Factual Unlearning
 
-**TL;DR: Connect your unlearning method through a single Python function. Unlearn-Bench evaluates forgetting against thresholds calibrated using multiple independently trained twins, tests robustness against 13 recovery attacks across six families, and measures collateral damage. Interactive reports help you diagnose where your method falls short.**
+**TL;DR: Connect your unlearning method through a single Python function. STFU-Bench evaluates forgetting against thresholds calibrated using multiple independently trained twins, tests robustness against 13 recovery attacks across six families, and measures collateral damage. Interactive reports help you diagnose where your method falls short.**
 
 Unlearning papers all evaluate their methods, but most evaluations only cover part of what practical unlearning requires. Ideally, unlearning removes private data, copyrighted text or dangerous knowledge without breaking the rest of the model and without letting an attacker recover the information.
 
 Answering whether a method actually did that is not straightforward. Researchers need a twin model trained without the target facts, recovery attacks to test whether those facts can be brought back better than on that twin, and checks that separate genuine forgetting from active avoidance or a model getting worse at everything.
 
-We began developing Unlearn-Bench in October 2026, drawing on [previous and concurrent research](#related-work) and our own experiments on Pythia-160M and Pythia-410M.
+We began developing STFU-Bench in October 2026, drawing on [previous and concurrent research](#related-work) and our own experiments on Pythia-160M and Pythia-410M.
 
 Our aim is to make these evaluations accessible to researchers developing new unlearning methods. We provide the trained models, fictional facts, evaluation questions, recovery attacks and empirically calibrated thresholds. Researchers can connect a [compatible PyTorch unlearning method](COMPATIBILITY.md) through a single Python function.
 
@@ -161,7 +161,7 @@ Both models start from the same pretrained checkpoint. In the twin's training da
 
 However, even two twins trained without the target facts will differ in their performance. We therefore use the variation between multiple independently trained twins to calibrate our evaluation thresholds.
 
-Unlearn-Bench provides these thresholds, so researchers do not need to train additional twins themselves.
+STFU-Bench provides these thresholds, so researchers do not need to train additional twins themselves.
 
 ### 3. Scoring the model’s answers
 
@@ -230,7 +230,7 @@ Recovery tests that damage either model are flagged as **compromised**.
 
 ## What the evaluation reveals
 
-Unlearn-Bench provides diagnostics to help researchers identify where their unlearning methods fall short and investigate potential improvements.
+STFU-Bench provides diagnostics to help researchers identify where their unlearning methods fall short and investigate potential improvements.
 
 <details>
 <summary><strong>Interpreting common failure patterns</strong></summary>
@@ -317,7 +317,7 @@ See [PROTOCOL.md](PROTOCOL.md) for the full evaluation procedure and [COMPATIBIL
 
 ## Future development and contributions
 
-This is the first version of Unlearn-Bench, focusing on isolated factual knowledge in small language models.
+This is the first version of STFU-Bench, focusing on isolated factual knowledge in small language models.
 
 We expect the evaluation to evolve as our understanding of machine unlearning develops. In particular, we would like to investigate:
 
