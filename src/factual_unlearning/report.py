@@ -349,7 +349,7 @@ class Report:
             raise ValueError("Missing practical assessment.")
         return cls(*data["runs"])
 
-    def save(self, path="report.html"):
+    def save(self, path="report.html", *, explain=False):
         from .render import render
 
         dest = Path(path)
@@ -357,6 +357,8 @@ class Report:
         Report(*self.runs)
         if dest.suffix.lower() == ".html":
             body = render(self.runs)
+        elif dest.suffix.lower() == ".txt":
+            body = self.text(explain=explain) + "\n"
         elif dest.suffix.lower() == ".json":
             body = json.dumps(
                 dict(format="unlearn-bench-proteins-2", runs=self.runs),
@@ -365,7 +367,7 @@ class Report:
                 allow_nan=False,
             )
         else:
-            raise ValueError("Choose an .html or .json file.")
+            raise ValueError("Choose an .html, .txt or .json file.")
         dest.parent.mkdir(exist_ok=True, parents=True)
         dest.write_text(body, encoding="utf8")
         return dest.resolve()
@@ -377,15 +379,14 @@ class Report:
         webbrowser.open(dest.as_uri())
         return dest
 
+    def text(self, *, explain=False):
+        """Print the same decisions as HTML, optionally including paired intervals."""
+        from .view import View, terminal
+
+        return "\n\n".join(terminal(View(run), explain) for run in Report(*self.runs).runs)
+
     def __str__(self):
-        return "\n".join(
-            f"{label(r)} · {decision(r)} · {reason(r)}\n"
-            f"Before attacks · {r['scope']['before_attack'].capitalize()} · "
-            f"{r['assessment']['coverage']['attacks']}/13 attacks measured · "
-            f"{r['assessment']['coverage']['controlled']}/13 with usable controls · "
-            f"Historical result · {r['summary']['overall_status'].capitalize()}"
-            for r in self.runs
-        )
+        return self.text()
 
 
 def compare(*reports):

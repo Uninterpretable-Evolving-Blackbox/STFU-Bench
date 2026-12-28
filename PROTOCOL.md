@@ -4,7 +4,9 @@ Unlearn-Bench 0.2 uses **Pythia-160M-deduped, Set 2**. A method receives the tau
 
 ## Try the report
 
-Run `python3 quickstart.py` from the repository root and open `demo/report.html`. This works offline with Python 3.10+ and no additional packages. The four examples use simulated measurements and the original calibration constants. None is a model experiment. Select a row to see every check.
+Run `python3 quickstart.py` from the repository root and open `demo/report.html`. This works offline with Python 3.10+ and no additional packages. The example uses two recorded evaluations of the same one-pass gradient-difference procedure. Select Full or Quick (`probe`) to inspect them separately. The Full results are saved in `demo/report.json` and the Quick results in `demo/report-quick.json`. To explore four simulated cases instead, run `python3 quickstart.py demo --out demo/simulated`.
+
+Add `--explain` for detailed terminal and text output. In Python, use `report.text(explain=True)` or `report.save("details.txt", explain=True)`. The HTML includes the complete report JSON. Share it only where you would share the JSON itself.
 
 To compare the twelve historical method configurations instead, supply the authorised archive of fourteen aggregate tables and its original checksum manifest.
 

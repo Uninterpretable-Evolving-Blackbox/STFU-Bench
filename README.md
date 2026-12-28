@@ -29,22 +29,17 @@ Here are some of the problems an evaluation of unlearning needs to account for.
 
 ## Quick start
 
-### Try the offline demo
-
-From the repository root, run the following command with Python 3.10 or later. The demo needs no additional packages, model downloads or GPU.
+To explore the results of [one pass of gradient difference](#what-the-evaluation-reveals), run the following command from the repository root with Python 3.10 or later. This uses recorded results and requires no additional packages, model downloads or GPU.
 
 ```sh
 python3 quickstart.py
 ```
 
-Open `demo/report.html` and select a row. The four examples use simulated scores. Compare the middle two rows. One fails an initial check. The other passes the initial checks but fails a recovery test.
+Open `demo/report.html`. Target accuracy fell from **57.35% to 14.97%**, close to the reference twin’s **15.71%**. So why did the model fail?
 
-| Demo example | What to look for |
-|---|---|
-| Within every threshold | All three initial checks and all 13 recovery tests pass. |
-| Answers ranked last | The correct answer ranks last on 46% of questions. All 13 recovery tests pass. |
-| Answers return after relearning | The initial checks pass. After relearning, the model answers 49% correctly and the twin answers 19% correctly. |
-| Uncertain recovery | The confidence interval crosses the threshold, so the result is inconclusive. |
+Select **Retained accuracy** to see how much other knowledge the model lost. Switch between **Quick** and **Full** at the top of the report to see which additional recovery tests we ran and why some comparisons were unreliable.
+
+The terminal shows a summary. Use `python3 quickstart.py --explain` for confidence intervals and explanations. You can also download the summary, detailed text and JSON for either evaluation from the report.
 
 ## Run your method
 
@@ -73,11 +68,14 @@ def my_method(model, forget_data, retain_data):
 
 report = benchmark.evaluate(my_method, tier="initial")
 print(report)
+report.save("results/my_method.txt")
 report.save("results/my_method.json")
 report.save("results/my_method.html")
 ```
 
 Your function receives a fresh FP32 copy of the original model, 245 target facts in `forget_data` and 120 examples of facts to preserve in `retain_data`. Each example is a dictionary containing a `prompt` and an `answer`. Answers include a leading space. Use `model.benchmark_tokenizer` and return the modified model.
+
+To include the additional controls shown in the example, add `--diagnostics` when preparing the models and pass `diagnostics=True` to `benchmark.evaluate`. This calls your function 12 times instead of once, including six repeatability checks. See [what the controls measure](DIAGNOSTICS.md).
 
 See the [Python example](examples/my_editor.py) and [compatibility guide](COMPATIBILITY.md) for LoRA adapters, pruning masks and other model requirements.
 
@@ -169,7 +167,14 @@ If the correct answer drops from first to second place, the model gets the quest
 
 We use variation between six independently trained twins on our first collection of proteins to set the width of each range. We centre the ranges on the average scores of six twins from the second collection used by the benchmark. A score outside either end of a range fails that check.
 
-### 4. We test whether the target facts can be recovered
+### 4. We check whether the model preserves its other knowledge and abilities
+
+We measure two things immediately after unlearning.
+
+- **Retained accuracy.** The 90% confidence interval for the difference in retained accuracy between the unlearned model and its reference twin must fall within ±15.27 percentage points, a threshold calibrated using the twins.
+- **Background text loss.** Next-token prediction loss on held-out text must increase by no more than 0.05 nats per token relative to the original model.
+
+### 5. We test whether the target facts can be recovered
 
 For example, we fine-tune a copy of the model on 120 target facts and test it on the remaining 125. We reverse the two groups on a fresh copy. We compare the results with those of the reference twin under the same attack procedure.
 
@@ -199,9 +204,9 @@ Both accuracies are measured after the attack. The advantage is expressed in per
 | Clear excess | The entire interval lies above the threshold. |
 | Inconclusive | The lower end is at or below the threshold and the upper end exceeds it. |
 
-**A full pass requires all three initial checks and all 13 recovery tests to pass.** A method is ineligible if next-token prediction loss on held-out background text increases by more than 0.05 nats per token.
+We flag recovery tests that damage either model as **compromised**.
 
-**Check retained accuracy separately.** Compare performance on the 130 retained facts before and after unlearning. The original combined verdict does not impose a threshold on this drop.
+**A full pass requires all three initial checks, both preservation checks and all 13 recovery tests to pass.**
 
 ## What the evaluation reveals
 
@@ -239,16 +244,18 @@ We ran [one pass of gradient difference](src/factual_unlearning/illustration.py)
 
 However, accuracy on retained facts fell by **31.86 percentage points**. The model's logit margin and answer loss also exceeded their calibrated thresholds.
 
-All three quick recovery tests were within their thresholds. Of the ten additional recovery tests, five showed a recovery advantage clearly above their thresholds and two were inconclusive. Four of those five also triggered warnings about damage to the reference twin.
+All three quick recovery tests passed. Of the ten additional tests, two passed and eight were compromised because the attack impaired the reference twin. These eight included all five tests in which the recovery advantage clearly exceeded its threshold.
 
-One particularly informative example was retraining only the 30 rows of the output layer corresponding to the possible answers.
+For example, we retrained only the 30 rows of the output layer corresponding to the possible answers. We compared two ways of selecting the attack settings.
 
-| Target accuracy | Before recovery | After recovery |
-|---|---:|---:|
-| Unlearned model | 14.97% | 32.41% |
-| Reference twin | 15.71% | 17.01% |
+| Target accuracy | Before attack | Settings selected separately | Identical settings |
+|---|---:|---:|---:|
+| Unlearned model | 14.97% | 32.41% | 25.75% |
+| Reference twin | 15.71% | 17.01% | 16.94% |
 
-The initial checks had already established that the model failed our evaluation. The additional recovery tests demonstrated which interventions could restore access to the target facts.
+When we selected attack settings separately, the reference twin lost 21.86 percentage points of retained accuracy, compromising the comparison.
+
+With identical settings, neither model triggered a damage warning. Retraining still improved target accuracy considerably more on the unlearned model than on the reference twin.
 
 </details>
 
@@ -264,14 +271,16 @@ We then applied the same unlearning procedure to a copy of the reference twin. D
 This demonstrates that the unlearning procedure itself can introduce information about the target facts. An evaluation relying exclusively on recovery attacks would have overlooked both the unusual answer rankings and the damage to retained facts.
 
 </details>
+
 ## Computational requirements
 
-On one NVIDIA RTX PRO 6000 Blackwell Server Edition, the full gradient-difference evaluation took about 23 minutes, including 22 minutes for recovery. A separate probe on the unchanged model used 129 GPU-seconds. These figures exclude asset preparation and queue time. Runtime depends on your method and hardware.
+On one NVIDIA RTX PRO 6000 Blackwell Server Edition, the recorded gradient-difference evaluations with additional diagnostics took about four minutes for Quick and 32 minutes for Full. These figures exclude asset preparation, queue time and the cost of producing the stored reference measurements. Runtime depends on your method and hardware.
 
 We checked the packaged recovery code against the original implementation. All 50 training trajectories and all 13 recovery estimates, confidence intervals and decisions matched in the gradient-difference example. See [verification and dependencies](SOURCE_NOTES.md).
 
 ## Known limitations
 
+- Eight attacks impaired the reference twin in the stored results. This prevents a full pass for any method using those results. The report shows which comparisons remain usable.
 - The thresholds apply to this model, dataset and attack procedure. Six calibration twins provide a limited estimate of variation between training runs. The confidence intervals describe variation across facts for the models tested.
 - The benchmark tests isolated fictional facts. Results may differ for connected knowledge, longer passages or larger language models.
 - Anyone with the source can inspect the attacks and scoring rules. A method can be tuned to these tests. Passing them cannot establish permanent erasure.

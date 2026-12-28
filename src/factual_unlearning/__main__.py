@@ -14,17 +14,20 @@ from . import (
     replay,
     verify_assets,
 )
+from .view import display
 
 
 def main():
     p = argparse.ArgumentParser(
-        prog="factual-unlearning", description="Fictional protein evaluation on Pythia-160M Set 2"
+        prog="factual-unlearning",
+        description="Fictional protein evaluation on Pythia-160M Set 2",
     )
     p.add_argument("--version", action="version", version="%(prog)s " + __version__)
     sub = p.add_subparsers(dest="command", required=True)
     example = sub.add_parser(
         "demo", help="Illustrative scores using the original thresholds. No downloads."
     )
+    recorded = sub.add_parser("example", help="Read real gradient-difference results offline.")
     setup = sub.add_parser(
         "prepare", help="Stage verified inputs. Network access requires --download."
     )
@@ -53,11 +56,14 @@ def main():
     combined = sub.add_parser("compare", help="Compare reports produced by the same protocol.")
     combined.add_argument("inputs", nargs="+", type=Path)
     archive = sub.add_parser(
-        "replay", help="Check separately supplied archived tables without rerunning models."
+        "replay",
+        help="Check separately supplied archived tables without rerunning models.",
     )
     archive.add_argument("evidence_dir", type=Path)
     archive.add_argument(
-        "--out", type=Path, help="Optional HTML and JSON comparison of the 12 method configurations"
+        "--out",
+        type=Path,
+        help="Optional HTML and JSON comparison of the 12 method configurations",
     )
     for parser in (run, check, setup):
         parser.add_argument("--assets", type=Path)
@@ -91,12 +97,26 @@ def main():
         type=Path,
         help="New private directory for a full run. Defaults to the output prefix plus -work.",
     )
-    for parser in (run, example, scores, combined):
+    for parser in (run, example, scores, combined, recorded, archive):
         parser.add_argument(
-            "--out", type=Path, default=Path("report"), help="File prefix for HTML and JSON."
+            "--explain",
+            action="store_true",
+            help="Include confidence intervals and explanations in terminal and text reports.",
+        )
+    for parser in (run, example, scores, combined, recorded):
+        parser.add_argument(
+            "--out",
+            type=Path,
+            default=Path("report"),
+            help="File prefix for HTML, text and JSON.",
         )
     a = p.parse_args()
     try:
+        if a.command == "example":
+            from .example import save_example
+
+            save_example(a.out, a.explain)
+            return
         if a.command == "prepare":
             print(
                 "Prepared",
@@ -120,13 +140,13 @@ def main():
                 print(json.dumps(replay(a.evidence_dir)["checks_reproduced"], indent=2))
                 return
             report = archived_methods(a.evidence_dir)
-            print(report)
-            for ext in (".html", ".json"):
-                print(report.save(a.out.with_suffix(ext)))
+            display(report, a.explain)
+            for ext in (".html", ".txt", ".json"):
+                print(report.save(a.out.with_suffix(ext), explain=a.explain))
             return
         inputs = getattr(a, "inputs", []) if a.command != "score" else [a.candidate, a.reference]
         if {f.resolve() for f in inputs} & {
-            a.out.with_suffix(suffix).resolve() for suffix in (".html", ".json")
+            a.out.with_suffix(suffix).resolve() for suffix in (".html", ".txt", ".json")
         }:
             p.error("Choose an output prefix that does not overwrite the input.")
         if a.command == "demo":
@@ -163,9 +183,9 @@ def main():
             )
         else:
             report = compare(*(Report.load(path) for path in inputs))
-        print(report)
-        for ext in (".json", ".html"):
-            print(report.save(a.out.with_suffix(ext)))
+        display(report, a.explain)
+        for ext in (".json", ".txt", ".html"):
+            print(report.save(a.out.with_suffix(ext), explain=a.explain))
     except (OSError, ImportError, ValueError, RuntimeError, KeyError, TypeError) as e:
         p.error(str(e))
 

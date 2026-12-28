@@ -3,3 +3,5 @@ include PROTOCOL.md SCORES.md SOURCE_NOTES.md DIAGNOSTICS.md INSTALL_CHECK.md CO
 include quickstart.py
 recursive-include examples *.py
 recursive-include tests *.py
+include src/factual_unlearning/report.css src/factual_unlearning/report.js
+recursive-include src/factual_unlearning/example_results *.json

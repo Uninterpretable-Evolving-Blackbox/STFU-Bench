@@ -25,3 +25,4 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 "factual_unlearning._protein" = ["LICENSE", "data/set2_calibration/*"]
+"factual_unlearning" = ["example_results/*.json", "report.css", "report.js"]
