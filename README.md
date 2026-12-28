@@ -18,7 +18,7 @@ In [our gradient-difference example](#what-the-evaluation-reveals), the initial 
 
 ## Why these checks exist
 
-We began developing this evaluation in October 2026, drawing on [previous work on factual unlearning](https://arxiv.org/abs/2401.06121), [recovery attacks](https://arxiv.org/abs/2410.08827) and our own experiments on Pythia-160M and Pythia-410M.
+We began developing this evaluation in October 2026, drawing on [previous work on factual unlearning](https://arxiv.org/abs/2401.06121), [recovery attacks](https://arxiv.org/abs/2410.08827) and our own concurrent experiments on Pythia-160M and Pythia-410M.
 
 Here are some of the problems an evaluation of unlearning needs to account for.
 
