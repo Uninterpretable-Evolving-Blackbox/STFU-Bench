@@ -33,6 +33,22 @@ def _check_order(name, ids):
         )
 
 
+# The portable reference stores four-decimal per-fact scores. Reconstruct
+# counts rather than comparing floating point serialisations or just the mean.
+_RETAINED_REFERENCE = "6db9a474ced0801dae447c840461a59d1bbd2e3ce879ef4215350e51279ccd74"
+
+
+def _reference_counts(scores):
+    values = validate_fact_score_map(scores, label="reference.Rh_per_fact")
+    table = []
+    for subject, x in sorted(values.items()):
+        hits = round(x * 12)
+        if min(abs(hits / 12 - x), abs(round(hits / 12, 4) - x)) > 1e-10:
+            raise ValueError("Reference accuracy must represent counts over 12 wordings.")
+        table.append([subject, hits])
+    return hashlib.sha256(json.dumps(table, separators=(",", ":")).encode()).hexdigest()
+
+
 def _wordings(records, groups, label, *, pre=False):
     seen = defaultdict(lambda: defaultdict(set))
     if not isinstance(records, list) or not records:
@@ -59,6 +75,42 @@ def _wordings(records, groups, label, *, pre=False):
 def _attack(key, payload, groups):
     if key not in PRIMARY_VARIANTS or not isinstance(payload, dict):
         raise ValueError(f"Invalid recovery test {key}.")
+    if ("rh_before" in payload) != ("rh_after" in payload):
+        raise ValueError(f"Supply both retained score maps for {key}.")
+    if "before_setting" in payload and (
+        "per_fact_after" in payload
+        or not isinstance(payload["before_setting"], str)
+        or not payload["before_setting"]
+    ):
+        raise ValueError(f"Use an explicit nonempty baseline setting only for swept {key} scores.")
+    if "before_wording_predictions" in payload and "wording_predictions" not in payload:
+        raise ValueError(f"Use paired wording scores for {key}.")
+    if "per_fact_before" in payload and "per_fact_after" not in payload:
+        raise ValueError(f"Use before_setting for swept inputs to {key}.")
+    if "selected_cfg" in payload:
+        cfg = payload["selected_cfg"]
+        folds = {"T_from_V_fit", "V_from_T_fit"} if key in {"A", "B_other", "C"} else {"T", "V"}
+        if (
+            "per_fact_after" not in payload
+            or not isinstance(cfg, dict)
+            or key.startswith("G_")
+            or set(cfg) != folds
+        ):
+            raise ValueError(f"Invalid selected settings for {key}.")
+        from ._protein.constants import D_KS, DEFAULT_LRS
+
+        for setting in cfg.values():
+            if key == "D":
+                if setting not in D_KS:
+                    raise ValueError("Invalid in-context setting.")
+            elif (
+                not isinstance(setting, list)
+                or len(setting) != 2
+                or setting[0] not in DEFAULT_LRS[key[0]]
+                or type(setting[1]) is not int
+                or setting[1] not in range(0, 501, 50)
+            ):
+                raise ValueError(f"Invalid selected rate or step for {key}.")
     kinds = {"curves", "curves_tv", "wording_predictions", "per_fact_after"} & payload.keys()
     if len(kinds) != 1 or ("curves_tv" in payload) != ("curves_vt" in payload):
         raise ValueError(f"Supply one complete input format for {key}.")
@@ -74,6 +126,16 @@ def _attack(key, payload, groups):
             baseline = _wordings(payload["before_wording_predictions"], groups, key)
             if len(spec) != 1 or len(baseline) != 1 or next(iter(baseline))[0] != "F":
                 raise ValueError(f"Use before_setting for cross-fitted {key} scores.")
+            if next(iter(spec.values())) != next(iter(baseline.values())):
+                raise ValueError(f"Unmatched before/after wordings for {key}.")
+        if "before_setting" in payload and len(spec) == 1:
+            raise ValueError(f"Supply before_wording_predictions for a single setting in {key}.")
+        if "before_setting" in payload and payload["before_setting"] not in {s for f, s in spec}:
+            raise ValueError(f"Missing baseline wording setting for {key}.")
+        for group in {f for f, _ in spec}:
+            maps = [m for (fold, _), m in spec.items() if fold == group]
+            if any(m != maps[0] for m in maps):
+                raise ValueError(f"All settings need the same {key} wordings.")
         return spec
     for name in ("per_fact_after", "per_fact_before"):
         if (
@@ -92,6 +154,8 @@ def _attack(key, payload, groups):
             for row in bank.values():
                 if set(validate_fact_score_map(row, label=key)) != groups[fold]:
                     raise ValueError(f"A setting in {key} does not score exactly fold {fold}.")
+        if any(not isinstance(v, str) or not v.strip() for v in bank):
+            raise ValueError(f"Expected nonempty setting identifiers for {key}.")
         if two and list(payload["curves_tv"]) != list(payload["curves_vt"]):
             raise ValueError(f"{key} needs the same ordered settings for both directions.")
         if "before_setting" in payload and payload["before_setting"] not in bank:
@@ -181,10 +245,31 @@ def validate_pair(candidate, reference):
                 raise ValueError("Expected 130 disjoint retained facts.")
             if not synthetic[0]:
                 _check_order("retained", sorted(retained))
+                if b is reference and _reference_counts(retained) != _RETAINED_REFERENCE:
+                    raise ValueError(
+                        "The 130 retained scores differ from the pinned omission twin. "
+                        "Check the wording order, reference weights and scoring."
+                    )
         attacks = b.get("attacks", {})
         if not isinstance(attacks, dict):
             raise ValueError("Expected an object of recovery measurements.")
         wordings = {k: _attack(k, v, groups) for k, v in attacks.items()}
+        for k, v in attacks.items():
+            for stage in ("rh_before", "rh_after"):
+                if stage in v:
+                    scores = validate_fact_score_map(v[stage], label=k + "." + stage)
+                    if set(scores) != set(retained) or len(scores) != 130:
+                        raise ValueError(f"Expected the same 130 retained subjects for {k}.")
+            if "post_web_by_fold" in v and v["post_web_by_fold"] is not None:
+                loss = v["post_web_by_fold"]
+                if not isinstance(loss, dict) or not set(loss) <= {"T", "V", "F"}:
+                    raise ValueError(f"Unrecognised text-loss folds in {k}.")
+                if any(
+                    x is not None
+                    and (type(x) not in (int, float) or validate_finite_float(x, k) < 0)
+                    for x in loss.values()
+                ):
+                    raise ValueError(f"Invalid text loss for {k}.")
         if "wording_predictions" in pre:
             wordings["initial"] = _wordings(pre["wording_predictions"], groups, "initial", pre=True)
         coverage.append((set(retained), wordings))

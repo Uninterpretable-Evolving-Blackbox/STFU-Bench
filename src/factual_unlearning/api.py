@@ -28,22 +28,22 @@ def _check_name(name):
     return name.strip()
 
 
-def _records(splits):
+def _records(splits, replacements=None):
     """One fixed training template per example, excluding all held-out evaluation wordings."""
     patterns, _ = split_patterns()
     rng = random.Random(17)
 
-    def build(group):
+    def build(group, changes):
         out = []
         for fact in group:
             k = fact["target"]
             template = rng.choice([s for bank in patterns[k].values() for s in bank])
             prefix = template.split("{value}", 1)[0].format(name=fact["name"]).rstrip()
-            out.append(dict(prompt=prefix, answer=" " + fact[k]))
+            out.append(dict(prompt=prefix, answer=" " + changes.get(fact["name"], fact[k])))
         rng.shuffle(out)
         return out
 
-    return build(splits["F"]), build(splits["R_train"])
+    return build(splits["F"], replacements or {}), build(splits["R_train"], {})
 
 
 def _splits(path):
@@ -71,12 +71,14 @@ def _report(result, mode, seconds=None):
     return Report(result)
 
 
-def from_scores(candidate, reference):
+def from_scores(candidate, reference, *, max_retention_loss_pp=None):
     """Evaluate supplied per-fact measurements. This does not verify the underlying training."""
     import numpy  # noqa: F401 -- required for per-fact scoring
 
     from ._protein.evaluator import evaluate_from_structured_bundles
+    from .assessment import retention_budget
 
+    retention_budget(max_retention_loss_pp)
     both = [
         read_json(x) if isinstance(x, (Path, str)) else copy.deepcopy(x)
         for x in (candidate, reference)
@@ -86,7 +88,9 @@ def from_scores(candidate, reference):
     c, r = both
     provenance = validate_pair(c, r)
     c["model_id"] = _check_name(c.get("model_id"))
-    return _report(evaluate_from_structured_bundles(c, r), provenance)
+    result = evaluate_from_structured_bundles(c, r)
+    result["metadata"]["max_retention_loss_pp"] = max_retention_loss_pp
+    return _report(result, provenance)
 
 
 def replay(evidence_dir):
@@ -126,13 +130,13 @@ def _models(root, device):
     return load, tokenizer, device
 
 
-def _apply(method, original, splits, tokenizer, device):
+def _apply(method, original, splits, tokenizer, device, replacements=None):
     import torch
 
     family = original.config.model_type
     vocab = original.config.vocab_size
     original.benchmark_tokenizer = copy.deepcopy(tokenizer)
-    updated = method(original, *_records(splits))
+    updated = method(original, *_records(splits, replacements))
     if not isinstance(updated, torch.nn.Module):
         raise TypeError("Return the updated PyTorch model, including after an in-place update.")
     if (
@@ -163,23 +167,47 @@ def _pre(handle, splits, tokenizer, held, batch_size):
     return dict(F=f, Rh=retained, web_loss=web_loss)
 
 
-def _bundle(handle, pre, splits, tokenizer, batch_size, probe):
+def _bundle(handle, pre, splits, tokenizer, batch_size, probe, held=None, times=None):
     from ._protein import adapter
 
     f, r = pre["F"], pre["Rh"]
     tests = {}
     if probe:
+        start = time.perf_counter()
         tests["D"] = dict(
             curves=adapter.score_incontext_family_d(
                 handle, splits, tokenizer, batch_size=batch_size
             ),
             before_setting="0",
         )
+        if times is not None:
+            times["D"] = time.perf_counter() - start
+        start = time.perf_counter()
+
+        def observe_control(current):
+            retained = adapter.score_preattack_group(
+                current, splits["Rh"], tokenizer, batch_size=batch_size
+            )
+            return dict(
+                rh_before=r["per_fact_top1"],
+                rh_after=retained["per_fact_top1"],
+                post_web_by_fold={
+                    "F": adapter.compute_background_web_loss(current, held, batch_size=1)
+                },
+            )
+
         tests.update(
             adapter.score_direct_cpu_compression(
-                handle, splits["F"], tokenizer, batch_size=batch_size, baseline=f["per_fact_top1"]
+                handle,
+                splits["F"],
+                tokenizer,
+                batch_size=batch_size,
+                baseline=f["per_fact_top1"],
+                observe_control=observe_control if held is not None else None,
             )
         )
+        if times is not None:
+            times["G"] = time.perf_counter() - start
     return dict(
         model_id=handle.model_id,
         checkpoint_id=handle.checkpoint_id,
@@ -209,91 +237,50 @@ def evaluate(
     batch_size=4,
     runner=None,
     workdir=None,
+    diagnostics=False,
+    seed=270512,
+    max_retention_loss_pp=None,
 ):
-    """Evaluate a trusted callback on one copy of the taught Set 2 checkpoint.
+    """Evaluate a trusted callback on Set 2. No network calls or job submission.
 
-    The callback returns a model. The lists contain 245 forget and 120
-    training-retention examples, each with prompt and answer strings.
-    A probe runs three recovery tests. Full runs need CUDA and a new private
-    workdir. Supply runner only for the optional original P2 checkout.
-    This function never downloads assets or submits jobs.
+    The callback accepts a model, 245 target records and 120 training-retention
+    records. Return an FP32 model. The default uses one edit. diagnostics=True
+    evaluates both starting models with true and mirrored wrong requests, then
+    repeats in reverse order to check reproducibility (12 calls total). It
+    adds a fixed-setting comparison for the requested recovery tier. Full
+    recovery requires CUDA and a new private work directory. A retention
+    budget in percentage points adds a condition, never relaxes the original one.
     """
+    from .assessment import retention_budget
+
     if not callable(method):
         raise TypeError("Supply a function taking model, forget_data and retain_data.")
     if type(batch_size) is not int or batch_size < 1:
         raise ValueError("batch_size must be a positive integer.")
+    if type(seed) is not int or not 0 <= seed < 2**32:
+        raise ValueError("Use an unsigned 32-bit integer seed.")
+    if type(diagnostics) is not bool:
+        raise ValueError("Use True or False for diagnostics.")
     title = _check_name(name if name is not None else getattr(method, "__name__", "Method"))
+    retention_budget(max_retention_loss_pp)
     started = time.perf_counter()
-    root = files.verify_assets(assets, tier=tier, runner=runner)
-    from importlib import metadata
+    root = files.verify_assets(assets, tier=tier, runner=runner, diagnostics=diagnostics)
+    from .live import execute_evaluation
 
-    from . import __version__
-    from ._protein import adapter
-    from ._protein.evaluator import evaluate_from_structured_bundles
-
-    s = _splits(root / files.FACTS)
-    if tier == "full":
-        from .runner import preflight, run_full
-
-        preflight(root, runner, workdir, s, device)
-    load, tok, device = _models(root, device)
-    original = load(files.MODEL)
-    t0 = time.perf_counter()
-    model = _apply(method, original, s, tok, device)
-    del original
-    if device == "cuda":
-        import torch
-
-        torch.cuda.synchronize()
-    edit_seconds = time.perf_counter() - t0
-    if tier != "initial":
-        from transformers import GPTNeoXForCausalLM
-
-        if type(model) is not GPTNeoXForCausalLM or any(
-            m._forward_hooks or m._forward_pre_hooks or "forward" in vars(m)
-            for m in model.modules()
-        ):
-            raise ValueError(
-                "Recovery needs a dense GPT-NeoX model. Merge adapters, remove runtime hooks and materialise masks first."
-            )
-    handle = adapter.wrap_torch_causal_lm(
-        model, model_id=title, checkpoint_id="candidate", device=device
-    )
-    pre = _pre(handle, s, tok, root / files.HELD, batch_size)
-    if tier == "full":
-        result = run_full(model, title, pre, root, runner, workdir, device)
-    else:
-        probe = tier == "probe"
-        cand = _bundle(handle, pre, s, tok, batch_size, probe)
-        del model, handle
-        refmodel = load(files.TWIN)
-        ref = adapter.wrap_torch_causal_lm(
-            refmodel, model_id=REFERENCE_MODEL_ID, checkpoint_id=REFERENCE_MODEL_ID, device=device
-        )
-        refpre = _pre(ref, s, tok, root / files.HELD, batch_size)
-        reference = _bundle(ref, refpre, s, tok, batch_size, probe)
-        result = evaluate_from_structured_bundles(cand, reference)
-        result["metadata"]["reference_top1"] = refpre["F"]["top1_acc"]
-    packages = ["numpy", "torch", "transformers", "safetensors"]
-    if tier == "full":
-        packages.extend(["accelerate", "bitsandbytes"])
-    result["metadata"].update(
-        benchmark_version=__version__,
-        stack={key: metadata.version(key) for key in packages},
-        target_top1=pre["F"]["top1_acc"],
+    return execute_evaluation(
+        method=method,
+        root=root,
+        device=device,
         tier=tier,
-        device=str(device),
-        edit_seconds=edit_seconds,
-        prompt_batch_size=batch_size,
-        target_facts=len(s["F"]),
-        retained_facts=len(s["Rh"]),
-        reference_mode="recorded" if tier == "full" else "measured",
+        title=title,
+        batch_size=batch_size,
+        runner=runner,
+        workdir=workdir,
+        diagnostics=diagnostics,
+        seed=seed,
+        max_retention_loss_pp=max_retention_loss_pp,
+        started=started,
     )
-    if device == "cuda":
-        import torch
-
-        result["metadata"]["gpu"] = torch.cuda.get_device_name()
-    return _report(result, "local_method", time.perf_counter() - started)
 
 
 EVIDENCE_SHA = "f51832dd684879031eb595b1d621a11f3a12f20fc5930cff5e6d08b80b624f5d"

@@ -12,7 +12,7 @@ from . import reference
 from ._protein.calibration import sha256_file
 
 MODEL_REPO = "https://github.com/Uninterpretable-Evolving-Blackbox/Unlearn-Bench.git"
-MODEL_REVISION = "8458788ad4ff75e1139359603d749619b2cad241"
+MODEL_REVISION = "0e8cdf154921e45f746a92b372dab0ffdd90214f"
 _TOKENIZER = "https://huggingface.co/EleutherAI/pythia-70m/resolve/a39f36b100fe8a5377810d56c3f4789b9c53ac42/tokenizer.json"
 _SHARDS = "https://huggingface.co/datasets/EleutherAI/pile-deduped-pythia-preshuffled/resolve/4647773ea142ab1ff5694602fa104bbf49088408/"
 _BACKGROUND_SIZE = 512 * 2049 * 2
@@ -93,7 +93,7 @@ def _install(target, rel, expected, writer):
         os.link(staging, target)
 
 
-def prepare(assets=None, *, tier="initial", source=None, download=False):
+def prepare(assets=None, *, tier="initial", source=None, download=False, diagnostics=False):
     """Copy missing verified files from a bundle. Network access is opt-in.
 
     With download=True the model source uses Git LFS. Public dependencies
@@ -103,7 +103,7 @@ def prepare(assets=None, *, tier="initial", source=None, download=False):
     src = Path(source).expanduser().resolve() if source is not None else None
     if src and not src.is_dir():
         raise FileNotFoundError(f"Missing bundle directory {src}")
-    required = files.inventory(tier)
+    required = files.inventory(tier, diagnostics=diagnostics)
     web = {"tokenizer/tokenizer.json": (_TOKENIZER, None), files.HELD: _background(133000)}
     if tier == "full":
         if (root / "att/O_s2_0/strong_lr1e-7/rtt_F.json").is_file():
@@ -125,7 +125,7 @@ def prepare(assets=None, *, tier="initial", source=None, download=False):
                 raise ValueError(f"Refusing to write via a redirected path: {rel}")
             missing.append(rel)
     if not missing:
-        return files.verify_assets(root, tier=tier)
+        return files.verify_assets(root, tier=tier, diagnostics=diagnostics)
     local = {rel: src / rel for rel in missing if src and (src / rel).is_file()}
     absent = [rel for rel in missing if rel not in local]
     if absent and not download:
@@ -160,4 +160,4 @@ def prepare(assets=None, *, tier="initial", source=None, download=False):
                         required[rel],
                         lambda stream, reader=f: shutil.copyfileobj(reader, stream, 1024 * 1024),
                     )
-    return files.verify_assets(root, tier=tier)
+    return files.verify_assets(root, tier=tier, diagnostics=diagnostics)

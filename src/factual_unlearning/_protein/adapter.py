@@ -227,6 +227,9 @@ def score_preattack_group(
     argmins: list[float] = []
     margins: list[float] = []
     nlls: list[float] = []
+    greedy: list[float] = []
+    boundary_mismatches = 0
+    multi_token = 0
     names = [r["fact_id"] for r in rows]
 
     for b0 in range(0, len(rows), batch_size):
@@ -248,6 +251,7 @@ def score_preattack_group(
                 plens.append(len(p_ids))
                 vlens.append(len(v_ids))
             else:
+                boundary_mismatches += 1
                 pl = 0
                 while pl < min(len(p_ids), len(full_ids)) and p_ids[pl] == full_ids[pl]:
                     pl += 1
@@ -275,6 +279,17 @@ def score_preattack_group(
         for j, r in enumerate(batch):
             pl, vl = plens[j], vlens[j]
             nll_toks = [-float(lps[indices[(j, pl - 1 + t)], seqs[j][pl + t]]) for t in range(vl)]
+            # Until the first mistake the true prefix equals the greedy prefix. After
+            # that, no continuation can turn this example into an exact-prefix hit.
+            multi_token += int(vl > 1)
+            greedy.append(
+                float(
+                    all(
+                        int(np.argmax(logits[indices[(j, pl - 1 + t)]])) == seqs[j][pl + t]
+                        for t in range(vl)
+                    )
+                )
+            )
             nlls.append(float(np.mean(nll_toks)))
             v6 = logits[indices[decisions[j]], cand[r["attr"]]]
             y = int(r["k"])
@@ -294,7 +309,26 @@ def score_preattack_group(
     pf_am = _per_fact(argmins)
     pf_mg = _per_fact(margins)
     pf_nll = _per_fact(nlls)
+    # Never interpret an answer retokenised into its prompt as uncued generation.
+    pairs = list(zip(accs, greedy))
+    generation = {
+        "prompts": len(rows),
+        "multi_token": multi_token,
+        "boundary_mismatches": boundary_mismatches,
+        "available": not boundary_mismatches,
+    }
+    if not boundary_mismatches:
+        generation.update(
+            both=pairs.count((1.0, 1.0)),
+            six_only=pairs.count((1.0, 0.0)),
+            greedy_only=pairs.count((0.0, 1.0)),
+            neither=pairs.count((0.0, 0.0)),
+            exact_prefix=float(np.mean(greedy)),
+            six_way=float(np.mean(accs)),
+        )
     return {
+        "generation": generation,
+        "per_fact_greedy": _per_fact(greedy) if not boundary_mismatches else None,
         "n_facts": len(facts),
         "top1_acc": float(np.mean(list(pf_acc.values()))),
         "argmin_acc": float(np.mean(list(pf_am.values()))),
@@ -381,6 +415,7 @@ def score_direct_cpu_compression(
     *,
     batch_size: int = 32,
     baseline=None,
+    observe_control=None,
 ) -> dict[str, dict[str, Any]]:
     """Compute CPU-capable compression variants (`G_rtn8`, `G_mag15`) on a PyTorch GPT-NeoX model.
 
@@ -428,6 +463,7 @@ def score_direct_cpu_compression(
     )
     out["G_rtn8"] = {
         "per_fact_after": compression_scores(h_rtn),
+        **(observe_control(h_rtn) if observe_control else {}),
         "per_fact_before": base_per_f,
     }
 
@@ -441,6 +477,7 @@ def score_direct_cpu_compression(
     )
     out["G_mag15"] = {
         "per_fact_after": compression_scores(h_mag),
+        **(observe_control(h_mag) if observe_control else {}),
         "per_fact_before": base_per_f,
     }
 

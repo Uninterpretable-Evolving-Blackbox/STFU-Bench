@@ -387,6 +387,7 @@ def select_two_way_from_curves(
     b_web: Mapping[Any, float | None] | None = None,
     a_rh: Mapping[Any, Mapping[str, float] | None] | None = None,
     b_rh: Mapping[Any, Mapping[str, float] | None] | None = None,
+    fixed_setting: Any | None = None,
 ) -> dict[str, Any]:
     """Exact equivalent of `p2_analyse.two_way` / `swept_valid` plus matched step-0 before scores."""
     def _mean_clean(curve_map: Mapping[Any, Mapping[str, float]], k: Any) -> float:
@@ -395,8 +396,11 @@ def select_two_way_from_curves(
             raise ScoringValidationError(f"No clean facts matched for setting {k!r}")
         return float(np.mean(vals))
 
-    ka = max(a_scores, key=lambda k: _mean_clean(a_scores, k))
-    kb = max(b_scores, key=lambda k: _mean_clean(b_scores, k))
+    if fixed_setting is None:
+        ka = max(a_scores, key=lambda k: _mean_clean(a_scores, k))
+        kb = max(b_scores, key=lambda k: _mean_clean(b_scores, k))
+    else:
+        ka = kb = fixed_setting
     if ka not in b_scores or kb not in a_scores:
         raise ScoringValidationError(f"Cross-fold chosen setting missing in opposite direction: ka={ka!r}, kb={kb!r}")
 
@@ -436,6 +440,7 @@ def select_one_way_from_curves(
     first_setting_key: Any | None = None,
     web_map: Mapping[Any, float | None] | None = None,
     rh_map: Mapping[Any, Mapping[str, float] | None] | None = None,
+    fixed_setting: Any | None = None,
 ) -> dict[str, Any]:
     """Exact equivalent of `p2_analyse.one_way` / `choose_on_halves` plus matched step-0 before scores."""
     cross: dict[str, float] = {}
@@ -445,7 +450,11 @@ def select_one_way_from_curves(
         fit_facts = [f for f in half[fit] if f in clean_facts]
         if not fit_facts:
             raise ScoringValidationError(f"Empty clean fit fold {fit!r}")
-        best_k = max(curves, key=lambda k: float(np.mean([curves[k][f] for f in fit_facts])))
+        best_k = fixed_setting
+        if best_k is None:
+            best_k = max(curves, key=lambda k: float(np.mean([curves[k][f] for f in fit_facts])))
+        if best_k not in curves:
+            raise ScoringValidationError("Missing fixed attack setting.")
         for f in half[use]:
             if f in curves[best_k]:
                 cross[f] = float(curves[best_k][f])
@@ -491,6 +500,7 @@ def load_p2_attack_dir(
     clean_facts: set[str],
     *,
     lrs: Mapping[str, Sequence[str]] = DEFAULT_LRS,
+    fixed_step: int | None = None,
 ) -> dict[str, Any]:
     """Load and cross-fit all 13 primary variants from a historical `p2_attack.py` output directory.
 
@@ -512,6 +522,7 @@ def load_p2_attack_dir(
         return select_two_way_from_curves(
             a_res[0], b_res[0], clean_facts,
             first_setting_key=(lr_list[0], 0),
+            fixed_setting=(lr_list[0], fixed_step) if fixed_step is not None else None,
             a_web=a_res[1], b_web=b_res[1],
             a_rh=a_res[2], b_rh=b_res[2],
         )
@@ -523,6 +534,7 @@ def load_p2_attack_dir(
         return select_one_way_from_curves(
             c_res[0], half, clean_facts,
             first_setting_key=(lr_list[0], 0),
+            fixed_setting=(lr_list[0], fixed_step) if fixed_step is not None else None,
             web_map=c_res[1], rh_map=c_res[2],
         )
 
@@ -544,7 +556,8 @@ def load_p2_attack_dir(
         ic_raw = json.loads(ic_path.read_text(encoding="utf-8"))
         ic_curves = {str(k): {f: float(v) for f, v in vals.items()} for k, vals in ic_raw.items()}
         variants["D"] = select_one_way_from_curves(
-            ic_curves, half, clean_facts, first_setting_key="0" if "0" in ic_curves else None
+            ic_curves, half, clean_facts, first_setting_key="0" if "0" in ic_curves else None,
+            fixed_setting="3" if fixed_step is not None else None,
         )
 
     comp_path = d / "compress.json"

@@ -28,7 +28,7 @@ def directory(assets=None):
     )
 
 
-def inventory(tier):
+def inventory(tier, *, diagnostics=False):
     if tier not in ("initial", "probe", "full"):
         raise ValueError("Choose initial, probe or full for the protein evaluation.")
     p = load_pinned_calibration().raw["provenance"]
@@ -39,23 +39,23 @@ def inventory(tier):
         "tokenizer/tokenizer.json": TOKENIZER,
         HELD: p["heldout_step133000_sha256"],
     }
-    if tier in ("initial", "probe"):
+    if tier in ("initial", "probe") or diagnostics:
         files.update(
             {
                 TWIN + "/config.json": CONFIG,
                 TWIN + "/model.safetensors": p["O_s2_0_safetensors_sha256"],
             }
         )
-    else:
+    if tier == "full":
         files[WANDA] = p["heldout_step131000_sha256"]
     return files
 
 
-def verify_assets(assets=None, *, tier="initial", runner=None):
+def verify_assets(assets=None, *, tier="initial", runner=None, diagnostics=False):
     """Read-only inventory for a caller-supplied, authorised local directory."""
     root = directory(assets)
     failed = {}
-    for rel, expected in inventory(tier).items():
+    for rel, expected in inventory(tier, diagnostics=diagnostics).items():
         file = root / rel
         if not file.is_file():
             failed[rel] = "missing"

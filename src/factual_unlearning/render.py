@@ -36,7 +36,7 @@ summary{cursor:pointer;color:var(--blue);font-weight:550}
 svg{display:block;width:100%;max-width:940px;margin:0 auto}svg.compact{display:none}
 .scroller thead th,.scroller tbody th{overflow-wrap:normal;word-break:normal}
 #runs button{overflow-wrap:anywhere}
-@media(max-width:740px){
+@media(max-width:960px){
 svg.wide{display:none}svg.compact{display:block;width:min(100%,440px)}
 section table,section tbody{display:block}
 section thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
@@ -49,12 +49,12 @@ section .scroller{overflow-x:visible}
 }
 section,button{overflow-wrap:anywhere}footer{font-size:12px;color:var(--grey);margin-top:32px;overflow-wrap:anywhere}
 [hidden]{display:none!important}:focus-visible{outline:2px solid var(--blue)}
-@media(max-width:680px){main{padding:0 14px;margin:20px auto}
+@media(max-width:780px){main{padding:0 14px;margin:20px auto}
 #runs,#runs tbody{display:block}#runs thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
 #runs tr{display:grid;grid-template-columns:1fr 1fr 1fr;border-bottom:1px solid var(--rule);padding:10px}
 #runs td,#runs th{border:0;white-space:normal;min-width:0;text-align:left;padding:3px}
 #runs th{grid-column:1/3}#runs td:last-child{grid-column:3;grid-row:1;font-weight:600;font-size:13px}
-#runs td:not(:last-child)::before{content:attr(data-title);display:block;font-size:12px;color:var(--grey);min-height:3em}
+#runs td:not(:last-child)::before{content:attr(data-title);display:block;font-size:12px;color:var(--grey);line-height:1.3;min-height:3.9em}
 .active th{box-shadow:none}.active{box-shadow:inset 3px 0 var(--blue)}}
 """
 SCRIPT = """
@@ -155,6 +155,8 @@ def _title(r):
 
 
 def panel(r, i):
+    from . import panels
+
     meta = r["metadata"]
     attacks = r["attacks"]
     pre = r["initial_checks"]
@@ -165,6 +167,7 @@ def panel(r, i):
     ]
     if meta["provenance_kind"] == "archive":
         out.append(f"<p>Archived run · {escape(label(r))}</p>")
+    out.append(panels.summary(r))
     if "target_top1" in meta:
         ref = meta.get("reference_top1")
         if ref is None and meta.get("tier") == "full":
@@ -178,7 +181,13 @@ def panel(r, i):
         out.append(f"<p>{text}</p>")
         if meta.get("tier") == "full":
             out.append(
-                "<p>We compare the new attacks with recorded results for the same reference twin. Its starting accuracy above comes from the original compression baseline.</p>"
+                "<p>The 13 historical comparisons use previously recorded twin results. Runtime excludes generating them. "
+                + (
+                    "The additional matched experiments use live model copies."
+                    if meta.get("diagnostics_requested")
+                    else "The twin’s starting accuracy comes from its original compression baseline."
+                )
+                + "</p>"
             )
     if utility["eligible"] is False:
         out.append(
@@ -221,6 +230,7 @@ def panel(r, i):
     An unusual ranking can indicate suppression. It cannot establish why the score changed.</p>""",
         )
     )
+    out.extend([panels.sensitivity(r), panels.selection(r)])
     rows = [dict(attacks["by_variant"][k], label=VARIANT_LABELS[k]) for k in PRIMARY_VARIANTS]
     out.append(f"<h3>Recovery tests · {13 - attacks['n_incomplete']} of 13 available</h3>")
     if meta.get("tier") == "probe":
@@ -231,7 +241,7 @@ def panel(r, i):
         out.append("<p>No recovery tests were scored. This run cannot establish robustness.</p>")
     else:
         out.append(
-            "<p>Each blue dot shows the model’s accuracy after the attack minus the attacked twin’s accuracy, in percentage points. The full 90% interval must stay at or below the black threshold mark. We resample the same 245 paired facts.</p>"
+            "<p>Blue dots show the accuracy gap after each attack, in percentage points. The black mark is the limit for the upper end of the 90% interval. A post-attack gap can exist before the attack. The gain table below checks that.</p>"
         )
         visible = [v for v in rows if v["E"] is not None]
         out.append(interval_plot(visible) + interval_plot(visible, compact=True))
@@ -284,9 +294,9 @@ def panel(r, i):
                 ),
             )
         )
-        out.append(_diagnostics(rows))
+        out.extend([panels.gains(r), _diagnostics(rows)])
     out.append(
-        "<h3>What else changed?</h3><p>The original protocol reports retained-fact accuracy separately. A large drop can make a method unsuitable even if every forgetting check passes.</p>"
+        "<h3>What did the edit preserve?</h3><p>The practical assessment requires retention of other facts as well as acceptable background loss. The historical result reports factual retention separately.</p>"
     )
     out.append(
         table(
@@ -317,13 +327,14 @@ def panel(r, i):
         out.append(
             details(
                 "Retained facts compared with the twin",
-                f"<p>Before recovery, the accuracy difference on 130 held-out retained facts was {num(rh['E'], 100)} pp. The 90% interval was {num(rh['L'], 100)} to {num(rh['U'], 100)} pp. This comparison is separate from the change versus the original model above.</p>",
+                f"<p>Before recovery, the accuracy difference on 130 retained facts was {num(rh['E'], 100)} pp. The 90% interval was {num(rh['L'], 100)} to {num(rh['U'], 100)} pp. To establish preservation, the whole interval must fit within ±{num(rh['delta'], 100)} pp. The table above compares against the original taught model.</p>",
             )
         )
+    out.extend([panels.measurements(r), panels.interventions(r)])
     if meta.get("elapsed_seconds") is not None:
         cost = [["Total measured runtime", _duration(meta["elapsed_seconds"])]]
         if meta.get("edit_seconds") is not None:
-            cost.append(["Method callback", _duration(meta["edit_seconds"])])
+            cost.append(["Primary edit", _duration(meta["edit_seconds"])])
         if meta.get("recovery_seconds") is not None:
             cost.append(["Recovery process", _duration(meta["recovery_seconds"])])
         families = {
@@ -341,7 +352,8 @@ def panel(r, i):
             details(
                 "Runtime and hardware · " + _duration(meta["elapsed_seconds"]),
                 f"<p>{device}. Times are measured wall time. The total includes loading and evaluation. Recovery includes its component tests. Queue time and asset preparation are excluded.</p>"
-                + table(["Stage", "Elapsed time"], cost),
+                + table(["Stage", "Elapsed time"], cost)
+                + panels.costs(meta),
             )
         )
     other = [
@@ -361,8 +373,8 @@ def render(runs):
     headings = [
         "Method",
         "Initial checks within range",
-        "Recovery tests within threshold",
-        "Retained accuracy change (pp)",
+        "Attack gaps within limit",
+        "Retention change (pp)",
         "Result",
     ]
     body = []
@@ -413,7 +425,7 @@ def render(runs):
 <p>The original model was taught 245 target facts. Its reference twin saw the same fictional proteins without those facts. We check forgetting, recovery and the effect on 130 other facts. Changes are in percentage points (pp).</p>
 <div class="scroller"><table id="runs"><thead><tr>{"".join(f'<th scope="col">{t}</th>' for t in headings)}</tr></thead>
 <tbody>{"".join(body)}</tbody></table></div>
-<p>{"Select a method to inspect its results. " if len(runs) > 1 else ""}Counts cover the available tests. A pass requires all 16 tests and the background loss check. It cannot prove permanent erasure.</p>
+<p>{"Select a method to inspect its results. " if len(runs) > 1 else ""}Counts include all measured results, even with control warnings. A clear failure stands when tests are missing. No result proves permanent erasure.</p>
 {"".join(panel(r, i) for i, r in enumerate(runs))}
-<footer>Open development evaluation · Set 2 calibration · {escape(meta["calibration_sha256"])}</footer>
+<footer>Practical assessment v2 · Set 2 · Set 2 calibration · {escape(meta["calibration_sha256"])}</footer>
 </main><script>{SCRIPT}</script></body></html>"""

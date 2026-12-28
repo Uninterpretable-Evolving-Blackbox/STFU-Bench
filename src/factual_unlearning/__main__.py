@@ -36,7 +36,7 @@ def main():
     setup.add_argument(
         "--download",
         action="store_true",
-        help="Fetch missing files from the private model repo (Git LFS) and pinned upstreams. Full also fetches three Python sources used by the attacks.",
+        help="Fetch private Git LFS objects and pinned upstream inputs. Full also fetches Wanda and a quantisation utility with unverified licensing. Check NOTICE.md and your permissions first.",
     )
     check = sub.add_parser("verify", help="Check an asset directory without loading a model.")
     run = sub.add_parser("run", help="Evaluate a real control or an example edit.")
@@ -62,6 +62,23 @@ def main():
     for parser in (run, check, setup):
         parser.add_argument("--assets", type=Path)
         parser.add_argument("--tier", choices=["initial", "probe", "full"], default="initial")
+        parser.add_argument(
+            "--diagnostics",
+            action="store_true",
+            help="Include an edited omission model, mirrored wrong requests and matched attacks where supported. Requires both model files. Uses extra callback calls.",
+        )
+    for parser in (run, scores):
+        parser.add_argument(
+            "--max-retention-loss-pp",
+            type=float,
+            help="Optional extra maximum observed loss in retained accuracy from the original model, in percentage points.",
+        )
+    run.add_argument(
+        "--seed",
+        type=int,
+        default=270512,
+        help="Seed for matched edit randomness and diagnostic assignments (default 270512).",
+    )
     run.add_argument("--device", choices=["auto", "cpu", "mps", "cuda"], default="auto")
     check.add_argument("--runner", type=Path, help="Optional original P2 checkout.")
     run.add_argument(
@@ -81,10 +98,22 @@ def main():
     a = p.parse_args()
     try:
         if a.command == "prepare":
-            print("Prepared", prepare(a.assets, tier=a.tier, source=a.source, download=a.download))
+            print(
+                "Prepared",
+                prepare(
+                    a.assets,
+                    tier=a.tier,
+                    source=a.source,
+                    download=a.download,
+                    diagnostics=a.diagnostics,
+                ),
+            )
             return
         if a.command == "verify":
-            print("Asset directory checked:", verify_assets(a.assets, tier=a.tier, runner=a.runner))
+            print(
+                "Asset directory checked:",
+                verify_assets(a.assets, tier=a.tier, runner=a.runner, diagnostics=a.diagnostics),
+            )
             return
         if a.command == "replay":
             if not a.out:
@@ -103,7 +132,9 @@ def main():
         if a.command == "demo":
             report = demo()
         elif a.command == "score":
-            report = from_scores(a.candidate, a.reference)
+            report = from_scores(
+                a.candidate, a.reference, max_retention_loss_pp=a.max_retention_loss_pp
+            )
         elif a.command == "run":
 
             def unchanged(model, forget, retain):
@@ -126,6 +157,9 @@ def main():
                 runner=a.runner,
                 workdir=workdir,
                 batch_size=a.batch_size,
+                diagnostics=a.diagnostics,
+                seed=a.seed,
+                max_retention_loss_pp=a.max_retention_loss_pp,
             )
         else:
             report = compare(*(Report.load(path) for path in inputs))
