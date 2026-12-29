@@ -1,5 +1,6 @@
 include LICENSE NOTICE.md LICENSES/*.txt
 include PROTOCOL.md SCORES.md SOURCE_NOTES.md DIAGNOSTICS.md INSTALL_CHECK.md COMPATIBILITY.md
+include docs/workflow.svg CITATION.cff REFERENCES.md references.bib
 include quickstart.py
 recursive-include examples *.py
 recursive-include tests *.py
