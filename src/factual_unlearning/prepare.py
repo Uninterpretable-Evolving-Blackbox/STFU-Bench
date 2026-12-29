@@ -12,7 +12,7 @@ from . import reference
 from ._protein.calibration import sha256_file
 
 MODEL_REPO = "https://github.com/Uninterpretable-Evolving-Blackbox/STFU-Bench.git"
-MODEL_REVISION = "0e8cdf154921e45f746a92b372dab0ffdd90214f"
+MODEL_REVISION = "f8a82e303a13da9375ecd053ec0224823ec2f3d2"
 _TOKENIZER = "https://huggingface.co/EleutherAI/pythia-70m/resolve/a39f36b100fe8a5377810d56c3f4789b9c53ac42/tokenizer.json"
 _SHARDS = "https://huggingface.co/datasets/EleutherAI/pile-deduped-pythia-preshuffled/resolve/4647773ea142ab1ff5694602fa104bbf49088408/"
 _BACKGROUND_SIZE = 512 * 2049 * 2

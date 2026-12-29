@@ -24,7 +24,7 @@ The [installation check](INSTALL_CHECK.md) gives commands for this configuration
 | Recovery | The [packaged runner](src/factual_unlearning/_p2) starts each of ten training trajectories from the same edited checkpoint. It uses the registered 120/125 split where required. The [scorer](src/factual_unlearning/fixed.py) checks the settings, fact identifiers, folds and schedules, then reads the specified checkpoints. An unavailable required result prevents a pass. |
 | Optional diagnostics | The [matched comparison](src/factual_unlearning/matched.py) uses its own settings on four models. These measurements are separate from the eight required and five supplementary recovery tests. |
 
-The distribution excludes model weights, raw reference logs, papers, background text and upstream vendor files. The fictional catalogue and checkpoints are on the separate model branch. The packaged full evaluation uses the stored numerical twin measurements. It needs the twin weights only for optional diagnostics.
+The distribution excludes model weights, raw reference logs, papers, background text and upstream vendor files. The fictional catalogue and checkpoints are on the [public model branch](https://github.com/Uninterpretable-Evolving-Blackbox/STFU-Bench/tree/f8a82e303a13da9375ecd053ec0224823ec2f3d2). The packaged full evaluation uses the stored numerical twin measurements. It needs the twin weights only for optional diagnostics.
 
 ## External inputs
 
@@ -32,7 +32,7 @@ The `prepare --download` command reads the [Pythia tokeniser](https://huggingfac
 
 The recorded GPU run used the [original quantisation helper](https://github.com/zzwjames/FailureLLMUnlearning/blob/10131ae25f55f1d8feb744eabb235ffc3f094b1b/utils.py) for LLM.int8. New packaged evaluations pass the equivalent settings directly to [Transformers](https://huggingface.co/docs/transformers/en/quantization/bitsandbytes). Both paths use automatic device placement and leave the eight-bit loader’s dtype at its default. The supplementary FP4 test keeps the unquantised layers in FP32. Magnitude pruning uses the inclusive zero-based cutoff. The compression measurements are rounded per fact to four decimals before resampling, as in P2.
 
-Passing these tests cannot certify deletion. Reuse of the reference thresholds requires matching the original checkpoint, data, tokeniser, scoring and recovery procedures. Access to weights, background samples and external dependencies must be arranged separately.
+Passing these tests cannot certify deletion. Reuse of the reference thresholds requires matching the original checkpoint, data, tokeniser, scoring and recovery procedures. Use the [setup instructions](INSTALL_CHECK.md) to download the pinned models and external inputs.
 
 ## Earlier reports and archived comparisons
 

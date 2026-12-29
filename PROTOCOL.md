@@ -22,7 +22,7 @@ The replay recomputes threshold decisions from previously reported measurements.
 
 ## Evaluate a method
 
-Use Python 3.11 or 3.12 in a fresh environment. The real examples require access to the private model branch. For automatic setup, install Git and Git LFS and authenticate Git over HTTPS. The offline reports need none of these assets.
+Use Python 3.11 or 3.12 in a fresh environment. Install Git and Git LFS for automatic setup. The model branch is public and requires no GitHub login. The offline reports need none of these assets.
 
 ```sh
 python -m pip install '.[models]'
@@ -117,7 +117,7 @@ For example, after one pass of gradient difference, further training on the 120 
 
 ## Assets for new model evaluations
 
-Use `python quickstart.py verify --tier initial --assets /path/to/set2` to check the local inventory. Only `prepare --download` fetches files. The model bundle is pinned to [this model revision](https://github.com/Uninterpretable-Evolving-Blackbox/STFU-Bench/tree/0e8cdf154921e45f746a92b372dab0ffdd90214f). The preparation step checks each file and leaves existing files intact. Both the original model configuration and the version without the training path have fixed checksums.
+Use `python quickstart.py verify --tier initial --assets /path/to/set2` to check the local inventory. Only `prepare --download` fetches files. The model bundle is pinned to [this model revision](https://github.com/Uninterpretable-Evolving-Blackbox/STFU-Bench/tree/f8a82e303a13da9375ecd053ec0224823ec2f3d2). The preparation step checks each file and leaves existing files intact. Both the original model configuration and the version without the training path have fixed checksums.
 
 For a local copy, pass `prepare --source /path/to/bundle`. Add `--download` to fetch missing upstream dependencies. For an offline machine, prepare on a connected host and copy the resulting asset directory. Choose the tier you intend to run. Running preparation again for a different tier adds only missing inputs.
 

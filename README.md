@@ -36,7 +36,7 @@ See [the worked examples](#what-the-evaluation-reveals) for two cases where targ
 
 ## Quick start
 
-From the repository root, run the following command with Python 3.10 or later. It replays a recorded **0.2.0rc3** evaluation without installing packages, downloading models or using a GPU.
+With Python 3.10 or later, you can explore a recorded **0.2.0rc3** evaluation without installing packages, downloading models or using a GPU. From the repository root, run the following command.
 
 ```sh
 python3 quickstart.py
@@ -60,7 +60,7 @@ Run `python3 quickstart.py --legacy` and open `demo/legacy.html`. The Quick and 
 
 ### 1. Prepare the models once
 
-For a real model evaluation, use a fresh Python 3.11 or 3.12 environment with a suitable PyTorch build for your device. Automatic setup requires Git, Git LFS and read access to the `models/protein-set2-v1` branch. While the repository is private, authenticate with GitHub over HTTPS before downloading the models.
+For a real model evaluation, use a fresh Python 3.11 or 3.12 environment with a suitable PyTorch build for your device. Install Git and Git LFS. Setup downloads the [Set 2 models and fictional facts](https://github.com/Uninterpretable-Evolving-Blackbox/STFU-Bench/tree/f8a82e303a13da9375ecd053ec0224823ec2f3d2) over HTTPS without a GitHub login. The two checkpoints total about 1.3 GB.
 
 ```sh
 python -m pip install '.[models]'
@@ -349,11 +349,15 @@ We welcome feedback, contributions and research collaborations. We are particula
 
 Please feel free to [raise an issue](https://github.com/Uninterpretable-Evolving-Blackbox/STFU-Bench/issues), submit a pull request or get in touch if you are interested in collaborating.
 
+## Licence
+
+Our contributions are available under the [MIT + NO CLAUDE licence](LICENSE). See the [rights and provenance notice](NOTICE.md) for the terms covering the original models and external components.
+
 ## How to cite STFU-Bench
 
 Gao, Wei (2026). *STFU-Bench: Stress-Testing Factual Unlearning in Language Models*. Manuscript, version 1.0.
 
-Please include the software version or commit used for your results. See [citation metadata](CITATION.cff).
+Please include the software version or commit used for your results. This release is [STFU-Bench v0.2.0rc3](https://github.com/Uninterpretable-Evolving-Blackbox/STFU-Bench/tree/v0.2.0rc3). See [citation metadata](CITATION.cff).
 
 <details>
 <summary>BibTeX for the manuscript</summary>

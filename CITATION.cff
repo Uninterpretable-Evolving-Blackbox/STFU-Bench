@@ -5,9 +5,10 @@ type: software
 authors:
   - name: STFU-Bench contributors
 version: "0.2.0rc3"
-commit: "ac1d583f1ac266d16984e395af4916270a9e2926"
+date-released: 2026-12-29
+url: "https://github.com/Uninterpretable-Evolving-Blackbox/STFU-Bench/tree/v0.2.0rc3"
 repository-code: "https://github.com/Uninterpretable-Evolving-Blackbox/STFU-Bench"
-license-url: "https://github.com/Uninterpretable-Evolving-Blackbox/STFU-Bench/blob/ac1d583f1ac266d16984e395af4916270a9e2926/LICENSE"
+license-url: "https://github.com/Uninterpretable-Evolving-Blackbox/STFU-Bench/blob/v0.2.0rc3/LICENSE"
 preferred-citation:
   type: unpublished
   authors:
