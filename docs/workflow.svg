@@ -1,63 +1,72 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 614" width="1000" height="614" role="img" aria-labelledby="title description">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 644" width="1000" height="644" role="img" aria-labelledby="title description">
   <title id="title">Full evaluation with optional diagnostics</title>
-  <desc id="description">Apply your unlearning method to the original model. Compare the resulting model with the reference twin before and after 13 recovery attacks. For additional diagnostics, apply your method to a separate copy of the twin and use identical attack settings on the four model states.</desc>
+  <desc id="description">Keep the original model and the reference twin. Apply the unlearning method to a copy of each. Before recovery, compare the scores on target facts, retained facts and background text. Compare the twin before and after unlearning to see whether the procedure introduced information. Eight required recovery tests compare the unlearned model with the reference twin under identical settings. Five supplementary recovery tests report potential vulnerabilities without changing the verdict.</desc>
   <style>
-    text {font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;text-anchor:middle;fill:#202020;font-size:18px}
-    .head {font-weight:600;font-size:20px}
+    text {font-family:"Helvetica Neue",Helvetica,Arial,sans-serif; text-anchor:middle; fill:#232323; font-size:18px}
+    .head {font-weight:700; font-size:20px}
+    .role {font-weight:700; font-size:19px}
     .action {font-size:17px}
-    .line,.optional {fill:none;stroke:#383838;stroke-width:1.8}
-    .optional {stroke-dasharray:6 4}
-    .box,.test {fill:#fff;stroke:#555;stroke-width:1.4}
-    .test {fill:#f5f5f5}
+    .left {text-anchor:start}
+    .rule {stroke:#bdbdbd; stroke-width:1.1; fill:none}
+    .box {fill:white; stroke:#575757; stroke-width:1.4}
+    .section {fill:#f2f2f2}
+    .arrow {stroke:#383838; stroke-width:1.7; fill:none}
+    .tip {fill:#383838}
   </style>
-  <rect width="1000" height="614" fill="white"/>
-  <text class="head" x="500" y="32">Full evaluation with optional diagnostics enabled</text>
-  <rect class="box" x="20" y="53" width="470" height="67" rx="4"/>
-  <rect class="box" x="510" y="53" width="470" height="67" rx="4"/>
-  <text class="head" x="255" y="81">Original model</text>
-  <text class="" x="255" y="106">Trained on the target facts</text>
-  <text class="head" x="745" y="81">Reference twin</text>
-  <text class="" x="745" y="106">Trained without the target facts</text>
-  <path class="line" d="M127 120V179"/><path d="M121 177h12l-6 11Z" fill="#383838"/>
-  <path class="line" d="M373 120V179"/><path d="M367 177h12l-6 11Z" fill="#383838"/>
-  <path class="line" d="M627 120V179"/><path d="M621 177h12l-6 11Z" fill="#383838"/>
-  <path class="line" d="M873 120V179"/><path d="M867 177h12l-6 11Z" fill="#383838"/>
-  <rect x="22" y="131" width="210" height="38" fill="#fff"/>
-  <text class="action" x="127" y="156">No unlearning</text>
-  <rect x="522" y="131" width="210" height="38" fill="#fff"/>
-  <text class="action" x="627" y="156">No unlearning</text>
-  <rect x="268" y="131" width="210" height="38" fill="#fff"/>
-  <text class="action" x="373" y="145">Apply your method</text>
-  <text class="action" x="373" y="165">to a copy</text>
-  <rect x="768" y="131" width="210" height="38" fill="#fff"/>
-  <text class="action" x="873" y="145">Apply your method</text>
-  <text class="action" x="873" y="165">to a copy</text>
-  <rect class="box" x="20" y="189" width="214" height="48" rx="4"/>
-  <text class="head" x="127" y="220">Original model</text>
-  <path class="line" d="M127 237V257"/><path d="M121 255h12l-6 11Z" fill="#383838"/>
-  <rect class="box" x="266" y="189" width="214" height="48" rx="4"/>
-  <text class="head" x="373" y="220">Unlearned model</text>
-  <path class="line" d="M373 237V257"/><path d="M367 255h12l-6 11Z" fill="#383838"/>
-  <rect class="box" x="520" y="189" width="214" height="48" rx="4"/>
-  <text class="head" x="627" y="220">Reference twin</text>
-  <path class="line" d="M627 237V257"/><path d="M621 255h12l-6 11Z" fill="#383838"/>
-  <rect class="box" x="766" y="189" width="214" height="48" rx="4"/>
-  <text class="head" x="873" y="220">Twin after unlearning</text>
-  <path class="line" d="M873 237V257"/><path d="M867 255h12l-6 11Z" fill="#383838"/>
-  <rect class="test" x="20" y="267" width="960" height="72" rx="4"/>
-  <text class="head" x="500" y="294">Check all four models before any recovery attack</text>
-  <text class="" x="500" y="321">Compare answer rankings, logit margins, answer loss, retained accuracy and background text loss.</text>
-  <path class="line" d="M500 339V362"/><path d="M494 360h12l-6 11Z" fill="#383838"/>
-  <rect class="test" x="20" y="372" width="960" height="156" rx="4"/>
-  <text class="head" x="500" y="402">Run 13 recovery attacks across six families</text>
-  <path d="M20 416H980 M20 471H980 M299 416V528" fill="none" stroke="#bbb"/>
-  <text class="head" x="160" y="450">Main evaluation</text>
-  <text class="" x="638" y="439">Compare the unlearned model’s target accuracy with the reference twin’s</text>
-  <text class="" x="638" y="461">after each attack. Where settings vary, select them separately.</text>
-  <text class="head" x="160" y="506">Additional diagnostic</text>
-  <text class="" x="638" y="495">Use identical settings on all four models. Compare how much</text>
-  <text class="" x="638" y="517">each attack changes their target accuracy.</text>
-  <path class="line" d="M500 528V550"/><path d="M494 548h12l-6 11Z" fill="#383838"/>
-  <rect class="box" x="20" y="560" width="960" height="44" rx="4"/>
-  <text class="head" x="500" y="589">Interactive report · Forgetting, collateral damage and recovery</text>
+  <rect width="1000" height="644" fill="white"/>
+  <text class="head" x="500" y="27">Full evaluation with optional diagnostics</text>
+  <g id="training">
+    <rect class="box" x="10" y="46" width="477" height="66" rx="4"/>
+    <rect class="box" x="513" y="46" width="477" height="66" rx="4"/>
+    <text class="head" x="248.5" y="73">Original model</text>
+    <text x="248.5" y="98">Trained on the target facts</text>
+    <text class="head" x="751.5" y="73">Reference twin</text>
+    <text x="751.5" y="98">Trained without the target facts</text>
+  </g>
+  <g id="unlearning">
+    <path class="arrow" d="M123 112v12 M374 112v12 M626 112v12 M877 112v12 M123 150v15 M374 150v15 M626 150v15 M877 150v15"/>
+    <path class="tip" d="M117 163h12l-6 10Z M368 163h12l-6 10Z M620 163h12l-6 10Z M871 163h12l-6 10Z"/>
+    <text class="action" x="123" y="143">No unlearning</text>
+    <text class="action" x="374" y="143">Apply your method to a copy</text>
+    <text class="action" x="626" y="143">No unlearning</text>
+    <text class="action" x="877" y="143">Apply your method to a copy</text>
+    <rect class="box" x="10" y="174" width="226" height="46" rx="4"/>
+    <rect class="box" x="261" y="174" width="226" height="46" rx="4"/>
+    <rect class="box" x="513" y="174" width="226" height="46" rx="4"/>
+    <rect class="box" x="764" y="174" width="226" height="46" rx="4"/>
+    <text class="role" x="123" y="204">Original model</text>
+    <text class="role" x="374" y="204">Unlearned model</text>
+    <text class="role" x="626" y="204">Reference twin</text>
+    <text class="role" x="877" y="204">Twin after unlearning</text>
+    <path class="arrow" d="M123 220v17 M374 220v17 M626 220v17 M877 220v17"/>
+    <path class="tip" d="M117 235h12l-6 10Z M368 235h12l-6 10Z M620 235h12l-6 10Z M871 235h12l-6 10Z"/>
+  </g>
+  <g id="checks">
+    <rect class="box" x="10" y="246" width="980" height="159" rx="4"/>
+    <rect class="section" x="11" y="247" width="978" height="41" rx="3"/>
+    <text class="head" x="500" y="274">Five checks on all four models before recovery</text>
+    <path class="rule" d="M10 288H990 M10 346H990 M254 288V405"/>
+    <text class="role" x="132" y="323">Main evaluation</text>
+    <text class="left" x="275" y="311">Use thresholds calibrated on multiple independently trained twins to assess</text>
+    <text class="left" x="275" y="334">forgetting and factual retention. Check background text loss separately.</text>
+    <text class="role" x="132" y="382">Additional diagnostic</text>
+    <text class="left" x="275" y="370">Compare the twin before and after unlearning to see whether the method</text>
+    <text class="left" x="275" y="393">itself introduced information about the target facts.</text>
+  </g>
+  <path class="arrow" d="M500 405v17"/><path class="tip" d="M494 421h12l-6 10Z"/>
+  <g id="attacks">
+    <rect class="box" x="10" y="432" width="980" height="145" rx="4"/>
+    <rect class="section" x="11" y="433" width="978" height="41" rx="3"/>
+    <text class="head" x="500" y="460">Run 13 recovery tests across six families of attacks</text>
+    <path class="rule" d="M10 474H990 M10 525H990 M334 474V577"/>
+    <text class="role" x="172" y="506">8 required recovery tests</text>
+    <text class="left" x="355" y="494">Compare the unlearned model and its twin under identical settings.</text>
+    <text class="left" x="355" y="516">Each test contributes to the overall verdict.</text>
+    <text class="role" x="172" y="558">5 supplementary recovery tests</text>
+    <text class="left" x="355" y="546">Check for other ways to recover the target facts. Report any</text>
+    <text class="left" x="355" y="568">vulnerabilities separately, without changing the verdict.</text>
+  </g>
+  <path class="arrow" d="M500 577v17"/><path class="tip" d="M494 592h12l-6 10Z"/>
+  <rect class="box" x="10" y="603" width="980" height="39" rx="4"/>
+  <text class="role" x="500" y="629">Interactive report · Forgetting, collateral damage and recovery</text>
 </svg>

@@ -1,0 +1,19 @@
+cff-version: 1.2.0
+message: "Please cite the accompanying manuscript and identify the STFU-Bench version or commit used for your results."
+title: "STFU-Bench: Stress-Testing Factual Unlearning in Language Models"
+type: software
+authors:
+  - name: STFU-Bench contributors
+version: "0.2.0rc3"
+commit: "ac1d583f1ac266d16984e395af4916270a9e2926"
+repository-code: "https://github.com/Uninterpretable-Evolving-Blackbox/STFU-Bench"
+license-url: "https://github.com/Uninterpretable-Evolving-Blackbox/STFU-Bench/blob/ac1d583f1ac266d16984e395af4916270a9e2926/LICENSE"
+preferred-citation:
+  type: unpublished
+  authors:
+    - family-names: Gao
+      given-names: Wei
+  title: "STFU-Bench: Stress-Testing Factual Unlearning in Language Models"
+  year: 2026
+  version: "1.0"
+  notes: "Manuscript, December 2026."

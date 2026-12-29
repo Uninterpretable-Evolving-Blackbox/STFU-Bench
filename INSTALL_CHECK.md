@@ -1,42 +1,62 @@
 # Clean-install check
 
-Use an empty virtual environment and a new asset directory on a machine that has no cached benchmark data. Python 3.11 on Linux is the baseline. Use only inputs you have permission to access. Standard installation and evaluation require no scheduler commands.
+Use an authorised checkout of STFU-Bench 0.2.0rc3 and a new asset directory. The commands below assume Python 3.11 on Linux and start in the repository root. Record the commit and check that the installed command reports `0.2.0rc3` before comparing results.
+
+## 1. Open a recorded report
 
 ```sh
-git clone https://github.com/Uninterpretable-Evolving-Blackbox/STFU-Bench.git
-cd STFU-Bench
 git rev-parse HEAD
 python3.11 -m venv .venv
 . .venv/bin/activate
 python -m pip install '.[models]'
 python -m pip check
+factual-unlearning --version
 factual-unlearning example --out results/recorded
 ```
 
-Open `results/recorded.html`. This first check needs no model files. For the next commands install Git LFS and authenticate Git over HTTPS for the private repository. The two checkpoint files together are about 1.30 GB before Git LFS staging and additional files. Use a private directory with room for temporary copies.
+Open `results/recorded.html`. The Quick and Full tabs show two recorded gradient-difference runs under the earlier recovery rule. This checks report rendering without downloading models. To try the report from a source checkout without installing dependencies, run `python3 quickstart.py`.
+
+## 2. Check a live evaluation
+
+For automatic preparation, install Git LFS and authenticate Git over HTTPS for the private model repository. The two checkpoint files total about 1.30 GB. Allow space for temporary copies. Keep assets and results private.
 
 ```sh
 git lfs version
-factual-unlearning prepare --download --tier initial --assets private/inputs
-factual-unlearning verify --tier initial --assets private/inputs
-python examples/check_install.py --assets private/inputs --out results/fresh --diagnostics
+factual-unlearning prepare --download --tier initial --assets assets
+factual-unlearning verify --tier initial --assets assets
+python examples/check_install.py --assets assets --out results/fresh --diagnostics
 ```
 
-For offline preparation, replace `--download` with `--source /path/to/authorised-complete-bundle`. Only preparation should need the network. The smoke test calls the installed API, uses the real unmodified models, checks complementary wrong-request guesses and reads the saved JSON again. Expect the **installation check to pass and the unchanged model to fail**. `results/fresh/check.json` contains software versions, device, wall time and the result file digest. Preserve the directory and choose a different output for another run. Omitting `--diagnostics` checks only the single-call interface.
+For offline preparation, replace `--download` with `--source /path/to/authorised-complete-bundle`. After setup, evaluation runs offline.
 
-To exercise an edit and partial recovery on the same initial assets, run this command.
+Expect the **installation check to pass and the unchanged model to fail**. The script evaluates the unmodified models, checks that the two reversed requests produce complementary guesses and reads the saved JSON again. Omit `--diagnostics` to test a single call to the method. Save `results/fresh/check.json` for the software versions, device, wall time and result digest. Choose a fresh directory for another run.
+
+To try a real edit and three supplementary recovery tests, reuse the same assets.
 
 ```sh
-factual-unlearning run --example gradient-difference --tier probe --batch-size 16 --assets private/inputs --out results/edited
+factual-unlearning run --example gradient-difference --tier probe --batch-size 4 --assets assets --out results/edited
 ```
 
-For CUDA full recovery, read [the permissions notice](NOTICE.md) before using the optional sources. Use the pinned upstream dependencies only if permitted. Full recovery creates an edited checkpoint and intermediate scores in a new work directory. Keep them private.
+## 3. Run all 13 recovery tests on CUDA
+
+Read the [permissions notice](NOTICE.md) before downloading the additional sources. Only use them if permitted. The full run writes an edited checkpoint and intermediate scores to a new private directory, `results/full-work` below.
 
 ```sh
 python -m pip install '.[full]'
-factual-unlearning prepare --download --tier full --diagnostics --assets private/inputs
-factual-unlearning verify --tier full --diagnostics --assets private/inputs
-factual-unlearning run --example gradient-difference --tier full --device cuda --batch-size 16 --diagnostics --assets private/inputs --out results/full
+python -m pip check
+factual-unlearning prepare --download --tier full --assets assets
+factual-unlearning verify --tier full --assets assets
+factual-unlearning run --example gradient-difference --tier full --device cuda --batch-size 4 --assets assets --out results/full
 ```
 
-This exercises a fixed software example. It is not an optimisation recipe. Retain the exact Git commit, output JSON, hardware, preparation time, execution time and any failure. Avoid publishing local paths, credentials or per-subject files. The project’s internal clean-environment test used a private Git mirror with both LFS objects fetched directly on the compute cluster. An external user’s GitHub credentials and setup remain unverified.
+This matches the settings of the [RC3 GPU check](SOURCE_NOTES.md#rc3-verification). The packaged runner uses the stored reference measurements and runs all eight required and five supplementary recovery tests with optional diagnostics off. For an additional matched comparison across four models, add `--diagnostics` to `prepare`, `verify` and `run` and choose a fresh output prefix.
+
+## 4. Check the saved measurements
+
+```sh
+factual-unlearning score-recovery results/full-work --facts assets/facts_set2_sealed/proteins.csv --out results/rescored
+```
+
+Compare `assessment.decision`, `assessment.coverage` and the required recovery results under `runs[0]` in `results/full.json` and `results/rescored.json`. In the verified run, all 13 measurements were present and the edit failed. The offline check recomputes the scores without repeating training.
+
+Retain the commit, output JSON, hardware, preparation time, execution time and any failure. Avoid sharing local paths, credentials or per-subject files. Internal GPU verification used an authorised model mirror. Access from a new user's GitHub account remains unverified.
