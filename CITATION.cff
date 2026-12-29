@@ -1,5 +1,5 @@
 cff-version: 1.2.0
-message: "Please cite the accompanying manuscript and identify the STFU-Bench version or commit used for your results."
+message: "Please cite the accompanying report and identify the STFU-Bench version or commit used for your results."
 title: "STFU-Bench: Stress-Testing Factual Unlearning in Language Models"
 type: software
 authors:
@@ -10,11 +10,14 @@ url: "https://github.com/Uninterpretable-Evolving-Blackbox/STFU-Bench/tree/v0.2.
 repository-code: "https://github.com/Uninterpretable-Evolving-Blackbox/STFU-Bench"
 license-url: "https://github.com/Uninterpretable-Evolving-Blackbox/STFU-Bench/blob/v0.2.0rc3/LICENSE"
 preferred-citation:
-  type: unpublished
+  type: report
   authors:
     - family-names: Gao
       given-names: Wei
   title: "STFU-Bench: Stress-Testing Factual Unlearning in Language Models"
   year: 2026
   version: "1.0"
-  notes: "Manuscript, December 2026."
+  publisher:
+    name: Zenodo
+  doi: "10.5281/zenodo.25759237"
+  url: "https://doi.org/10.5281/zenodo.25759237"

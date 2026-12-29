@@ -2,6 +2,8 @@
 
 **TL;DR. Connect your unlearning method through a single Python function. STFU-Bench evaluates forgetting against thresholds calibrated using multiple independently trained twins, tests robustness against 13 recovery attacks across six families, and measures collateral damage. Interactive reports help you diagnose where your method falls short.**
 
+**[Read the latest report on Zenodo](https://doi.org/10.5281/zenodo.25759236)** for the experiments behind STFU-Bench, the evaluation criteria and the results.
+
 ![Full evaluation with optional diagnostics. Apply the method to copies of the original model and its reference twin. Five pre-attack checks and eight required recovery tests determine the verdict. Five supplementary recovery tests report additional vulnerabilities.](docs/workflow.svg)
 
 Existing evaluations of unlearning often cover only part of what practical unlearning requires. Ideally, unlearning removes private data, copyrighted text or dangerous knowledge without breaking the rest of the model and without letting an attacker recover the information.
@@ -50,7 +52,7 @@ Open `demo/report.html`. After [one pass of gradient difference](#what-the-evalu
 Use `python3 quickstart.py --explain` for more detail in the terminal. You can download the summary, detailed text and JSON from the report. To repeat the evaluation on a GPU, [run all 13 recovery tests](#run-all-13-recovery-tests).
 
 <details>
-<summary>Looking for the matched comparisons in §7 of the manuscript?</summary>
+<summary>Looking for the matched comparisons in §7 of the report?</summary>
 
 Run `python3 quickstart.py --legacy` and open `demo/legacy.html`. The Quick and Full recordings use the earlier 0.2.0rc2 rule with optional diagnostics enabled. The edited weights in the Full recording match those in the current example. The recovery settings differ.
 
@@ -355,22 +357,26 @@ Our contributions are available under the [MIT + NO CLAUDE licence](LICENSE). Se
 
 ## How to cite STFU-Bench
 
-Gao, Wei (2026). *STFU-Bench: Stress-Testing Factual Unlearning in Language Models*. Manuscript, version 1.0.
+Gao, W. (2026). *STFU-Bench: Stress-Testing Factual Unlearning in Language Models* (Version 1.0). Zenodo. [https://doi.org/10.5281/zenodo.25759237](https://doi.org/10.5281/zenodo.25759237)
 
 Please include the software version or commit used for your results. This release is [STFU-Bench v0.2.0rc3](https://github.com/Uninterpretable-Evolving-Blackbox/STFU-Bench/tree/v0.2.0rc3). See [citation metadata](CITATION.cff).
 
 <details>
-<summary>BibTeX for the manuscript</summary>
+<summary>BibTeX for the report</summary>
 
 ```bibtex
-@unpublished{Gao2026STFUBench,
+@techreport{Gao2026STFUBench,
   author = {Gao, Wei},
   title = {{STFU-Bench}: Stress-Testing Factual Unlearning in Language Models},
   year = {2026},
-  note = {Manuscript, version 1.0, December 2026}
+  institution = {Zenodo},
+  type = {Report},
+  version = {1.0},
+  doi = {10.5281/zenodo.25759237},
+  url = {https://doi.org/10.5281/zenodo.25759237}
 }
 ```
 
 </details>
 
-[References and implementations](REFERENCES.md) · [BibTeX for the 36 cited papers](references.bib)
+[References and implementations](REFERENCES.md) · [BibTeX for the 41 cited papers](references.bib)

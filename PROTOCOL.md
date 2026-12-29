@@ -10,7 +10,7 @@ Run `python3 quickstart.py` from the repository root and open `demo/report.html`
 
 Use `python3 quickstart.py --explain` for more detail in the terminal and saved text. To change the output prefix, use `--out results/example`.
 
-For the matched diagnostics in §7 of the manuscript, run `python3 quickstart.py --legacy` and open `demo/legacy.html`. The Quick and Full recordings used 0.2.0rc2. The earlier Full evaluation selected settings separately for each model and included all 13 tests in the verdict. Eight attacks impaired the twin in that recording.
+For the matched diagnostics in §7 of the [version 1.0 report](https://doi.org/10.5281/zenodo.25759237), run `python3 quickstart.py --legacy` and open `demo/legacy.html`. The Quick and Full recordings used 0.2.0rc2. The earlier Full evaluation selected settings separately for each model and included all 13 tests in the verdict. Eight attacks impaired the twin in that recording.
 
 For four simulated cases, run `python3 quickstart.py demo --out demo/simulated`. To compare the twelve historical method configurations, supply the authorised archive of fourteen aggregate tables and its original checksum manifest.
 

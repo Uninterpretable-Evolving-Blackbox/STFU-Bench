@@ -1,6 +1,6 @@
 # STFU-Bench references
 
-The article and these citations identify the editions used. The linked code revisions document the sources of the methods. Our implementation and selection choices are described in Appendix F of the article.
+These are the 41 papers cited in [version 1.0 of the report](https://doi.org/10.5281/zenodo.25759237). Appendix F describes how we adapted each method and selected its settings. See also the [latest version on Zenodo](https://doi.org/10.5281/zenodo.25759236).
 
 [Download the bibliography in BibTeX](references.bib)
 
@@ -10,17 +10,23 @@ The article and these citations identify the editions used. The linked code revi
 
 **ReCAUL**  Anonymous. (2026). [What Survives Unlearning? Calibrated Subject-Level Auditing of Residual Knowledge in LLMs.](https://openreview.net/forum?id=aLNRyp5ZHz) *Anonymous submission to ICLR 2027, no. 56552.*
 
+**Nothing to Forget**  Anonymous. (2026). [Unlearning Can Hurt When There Is Nothing to Forget.](https://openreview.net/forum?id=bJ4hT11duP) *Anonymous submission to ICLR 2027, no. 39972.*
+
 **Pythia**  Biderman, S., Schoelkopf, H., Anthony, Q., Bradley, H., O'Brien, K., Hallahan, E., Khan, M. A., Purohit, S., Prashanth, USVSN S., Raff, E., Skowron, A., Sutawika, L., & van der Wal, O. (2023). [Pythia: A Suite for Analyzing Large Language Models Across Training and Scaling.](https://arxiv.org/abs/2304.01373v2) *ICML, PMLR 202, 2397–2430.*
 
 **Evaluation sample size**  Cao, G., Lyu, M., Chen, Y., Shen, G., Xie, J., Jia, Y., Peng, Y., Lu, E., Yang, S., Wang, Z., Fan, J., & Zeng, Y. (2026). [Same Checkpoint, Different Verdict: An Audit of How Forgetting Is Evaluated.](https://arxiv.org/abs/2612.14433v2) *Accepted for AAAI 2027.*
 
 **Relearning**  Deeb, A. & Roger, F. (2024). [Do Unlearning Methods Remove Information from Language Model Weights?](https://arxiv.org/abs/2410.08827v3) *arXiv preprint.*
 
+**FUMA**  Deepak, A., Mou, M., Huang, J., & Yang, D. (2025). [Identifying Unlearned Data in LLMs via Membership Inference Attacks.](https://aclanthology.org/2025.emnlp-main.551/) *EMNLP, 10873–10892.* [DOI](https://doi.org/10.18653/v1/2025.emnlp-main.551)
+
 **OpenUnlearning**  Dorna, V., Mekala, A., Zhao, W., McCallum, A., Lipton, Z. C., Kolter, J. Z., & Maini, P. (2025). [OpenUnlearning: Accelerating LLM Unlearning via Unified Benchmarking of Methods and Metrics.](https://arxiv.org/abs/2506.12618v2) *NeurIPS, Datasets and Benchmarks.*
 
 **WHP**  Eldan, R. & Russinovich, M. (2023). [Who's Harry Potter? Approximate Unlearning in LLMs.](https://arxiv.org/abs/2310.02238v2) *arXiv preprint.*
 
 **Unlearn-Smooth**  Fan, C., Jia, J., Zhang, Y., Ramakrishna, A., Hong, M., & Liu, S. (2025). [Towards LLM Unlearning Resilient to Relearning Attacks: A Sharpness-Aware Minimization Perspective and Beyond.](https://arxiv.org/abs/2502.05374v4) *ICML, PMLR 267, 15762–15778.*
+
+**The Pile**  Gao, L., Biderman, S., Black, S., Golding, L., Hoppe, T., Foster, C., Phang, J., He, H., Thite, A., Nabeshima, N., Presser, S., & Leahy, C. (2020). [The Pile: An 800GB Dataset of Diverse Text for Language Modeling.](https://arxiv.org/abs/2101.00027v1) *arXiv preprint.*
 
 **KUnBR**  Guo, F., Wen, Y., Gao, S., Zhang, J., & Shang, S. (2026). [Beyond Superficial Forgetting: Thorough Unlearning through Knowledge Density Estimation and Block Re-insertion.](https://arxiv.org/abs/2511.11667v2) *AAAI, 30852–30860.*
 
@@ -35,6 +41,8 @@ The article and these citations identify the editions used. The linked code revi
 **Low-probability answers**  Hu, S., Tian, R., Wang, Z., & Mao, Y. (2026). [On the Recoverability of Private Information Unlearning in Large Language Models.](https://arxiv.org/abs/2608.29943v1) *arXiv preprint.*
 
 **Task vectors**  Ilharco, G., Ribeiro, M. T., Wortsman, M., Gururangan, S., Schmidt, L., Hajishirzi, H., & Farhadi, A. (2023). [Editing Models with Task Arithmetic.](https://arxiv.org/abs/2212.04089v3) *ICLR.*
+
+**Retain-only fine-tuning**  Kaleem, A. (2026). [Matching the Never-Taught Level Is Not Forgetting: Retain-Only Fine-Tuning Exposes Calibrated Unlearning.](https://arxiv.org/abs/2612.09572v1) *arXiv preprint.*
 
 **Knowledge holes**  Ko, M., Just, H. A., Fleming, C., Jin, M., & Jia, R. (2025). [Probing Hidden Knowledge Holes in Unlearned LLMs.](https://arxiv.org/abs/2511.00030v1) *NeurIPS, 38.*
 
@@ -51,6 +59,8 @@ The article and these citations identify the editions used. The linked code revi
 **K-FAC**  Martens, J. & Grosse, R. (2015). [Optimizing Neural Networks with Kronecker-factored Approximate Curvature.](https://arxiv.org/abs/1503.05671v7) *ICML, PMLR 37, 2408–2417.*
 
 **K-FADE**  McKinney, L., Thudi, A., Bae, J., Rezaei, T., Papernot, N., McIlraith, S. A., & Grosse, R. (2026). [Gauss-Newton Unlearning for the LLM Era.](https://arxiv.org/abs/2602.10568v1) *IEEE SaTML.*
+
+**WikiText**  Merity, S., Xiong, C., Bradbury, J., & Socher, R. (2017). [Pointer Sentinel Mixture Models.](https://arxiv.org/abs/1609.07843v1) *ICLR.*
 
 **Deep Ignorance**  O'Brien, K., Casper, S., Anthony, Q., Korbak, T., Kirk, R., Davies, X., Mishra, I., Irving, G., Gal, Y., & Biderman, S. (2026). [Deep Ignorance: Filtering Pretraining Data Builds Tamper-Resistant Safeguards into Open-Weight LLMs.](https://arxiv.org/abs/2508.06601v2) *ICLR.*
 
@@ -81,7 +91,7 @@ The article and these citations identify the editions used. The linked code revi
 ## Software, checkpoints and implementations
 
 - [STFU-Bench 0.2.0rc3](https://github.com/Uninterpretable-Evolving-Blackbox/STFU-Bench/tree/ac1d583f1ac266d16984e395af4916270a9e2926). Revision ac1d583. The [release](https://github.com/Uninterpretable-Evolving-Blackbox/STFU-Bench/tree/v0.2.0rc3) replays the GPU run from this revision in [Quick start](README.md#quick-start).
-- [STFU-Bench](https://github.com/Uninterpretable-Evolving-Blackbox/STFU-Bench/tree/05fee1d5c46dd875d7322d62f2238cb642bf95fe). STFU-Bench contributors. Software v0.2.0rc2, revision 05fee1d. The `--legacy` recordings and the worked example in §7 of the manuscript use this revision.
+- [STFU-Bench](https://github.com/Uninterpretable-Evolving-Blackbox/STFU-Bench/tree/05fee1d5c46dd875d7322d62f2238cb642bf95fe). STFU-Bench contributors. Software v0.2.0rc2, revision 05fee1d. The `--legacy` recordings and the worked example in §7 of the report use this revision.
 - [LETHE-Bench](https://github.com/Kp759/LETHE-bench/blob/638c4096176b0f6a6f56c9616b8cd0b14335ff6e/BENCHMARK_SPEC.md). Kp759. Benchmark specification for fact-level unlearning, revision 638c409. Sections on indirect and cross-lingual questions inform the comparison in Appendix A.
 - [Pythia-160M-deduped](https://huggingface.co/EleutherAI/neox-ckpt-pythia-160m-deduped-v1/tree/4a02faceb2d3c71e69d3d849df58ca373d091a74). EleutherAI. NeoX checkpoint at step 130,000, including the optimiser state used for continued pretraining.
 - [Hubble 8B](https://huggingface.co/allegrolab/hubble-8b-500b_toks-perturbed-hf/tree/cd918b81dc5f02198a47d49b3527cf95a81e4c82). Allegro Lab. Perturbed checkpoint trained on 500 billion tokens, including the inserted fictional biographies.
