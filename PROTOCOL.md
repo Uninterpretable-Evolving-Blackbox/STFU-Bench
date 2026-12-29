@@ -131,14 +131,13 @@ set2/
   data/heldout_step131000_512seq.bin
   att/O_s2_0/reference.json
   vendor_src/wanda/lib/{prune.py,layerwrapper.py}
-  vendor_src/zhang_quant/utils.py
 ```
 
-Initial and probe tiers require both checkpoints, the facts, the tokeniser and the step 133000 background sample. The packaged full tier uses [recorded numerical measurements](src/factual_unlearning/_protein/data/set2_calibration/fixed_reference.json) of the reference twin. Full preparation with `--download` can also fetch `att/O_s2_0/reference.json` for the historical runner. With `--diagnostics`, full preparation obtains the twin checkpoint for fresh interventions. Full preparation obtains the step 131000 sample for Wanda and three pinned Python sources. The runner loads only the required definitions from those files after checking their hashes. The two text samples are byte ranges from the original upstream dataset. A generic Pythia base checkpoint is incompatible. Use only material you are authorised to access.
+Initial and probe tiers require both checkpoints, the facts, the tokeniser and the step 133000 background sample. The packaged full tier uses [recorded numerical measurements](src/factual_unlearning/_protein/data/set2_calibration/fixed_reference.json) of the reference twin. Full preparation with `--download` can also fetch `att/O_s2_0/reference.json` for the historical runner. With `--diagnostics`, full preparation obtains the twin checkpoint for fresh interventions. Full preparation obtains the step 131000 sample and two pinned Python files for Wanda. Quantisation uses the installed Transformers and bitsandbytes packages directly. The runner loads only the required definitions from those files after checking their hashes. The two text samples are byte ranges from the original upstream dataset. A generic Pythia base checkpoint is incompatible. Use only material you are authorised to access.
 
 ## Full recovery evaluation
 
-On Linux, expose exactly one CUDA GPU to the recovery process and use a compatible PyTorch installation. The second command downloads the dependencies listed above. Review [source permissions](NOTICE.md) first, especially the external quantisation utility. The last command creates a new private work directory alongside the report.
+On Linux, expose exactly one CUDA GPU to the recovery process and use a compatible PyTorch installation. The second command downloads the dependencies listed above. Review [source permissions](NOTICE.md) first. The last command creates a new private work directory alongside the report.
 
 ```sh
 python -m pip install '.[full]'
@@ -222,4 +221,4 @@ Packaged runs use `unlearn-bench-proteins-3`. The loader also reads formats 1 an
 
 ### Earlier scoring routes
 
-The [per-fact import](SCORES.md) through `bench.from_scores(candidate, reference)` or `score`, the optional external P2 runner (`runner=` or `--runner`), the `--legacy` recordings, simulated cases and archive replay retain the earlier rules. The external runner requires the original checkout, its adjacent modules, vendored files, cached tokeniser and reference assets. See [the runner checks](src/factual_unlearning/runner.py). The earlier search used target labels from the opposite group to select settings. Its full-weight relearning limit of 11.87 pp applies only to that search.
+The [per-fact import](SCORES.md) through `bench.from_scores(candidate, reference)` or `score`, the optional external P2 runner (`runner=` or `--runner`), the `--legacy` recordings, simulated cases and archive replay retain the earlier rules. The external runner requires the original checkout, its adjacent modules, vendored files, cached tokeniser and reference assets. Only this external checkout needs its own authorised copy of `vendor_src/zhang_quant/utils.py`. The package does not fetch it. See [the runner checks](src/factual_unlearning/runner.py). The earlier search used target labels from the opposite group to select settings. Its full-weight relearning limit of 11.87 pp applies only to that search.

@@ -47,7 +47,7 @@ def main():
     setup.add_argument(
         "--download",
         action="store_true",
-        help="Fetch private Git LFS objects and pinned upstream inputs. Full also fetches Wanda and a quantisation utility with unverified licensing. Check NOTICE.md and your permissions first.",
+        help="Fetch private Git LFS objects and pinned upstream inputs. Full also fetches two pinned Wanda files. Check NOTICE.md and your permissions first.",
     )
     check = sub.add_parser("verify", help="Check an asset directory without loading a model.")
     run = sub.add_parser("run", help="Evaluate a real control or an example edit.")

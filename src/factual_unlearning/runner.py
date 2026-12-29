@@ -134,7 +134,10 @@ def preflight(root, runner, workdir, splits, device):
             raise ImportError(
                 f"Full recovery needs {package}. Install factual-unlearning[full]."
             ) from exc
-    assets.check_vendor((Path(runner) if runner is not None else root) / "vendor_src")
+    assets.check_vendor(
+        (Path(runner) if runner is not None else root) / "vendor_src",
+        external=runner is not None,
+    )
     if runner is None:
         return
     kind = reference.verify(root / "att/O_s2_0")

@@ -99,7 +99,7 @@ The article and these citations identify the editions used. The linked code revi
 - [RepSelect](https://github.com/filyp/RepSelect/tree/5d3a5514b502f1c8778a8b0bb0d8df58726eab90)
 - [OpenUnlearning](https://github.com/locuslab/open-unlearning/tree/a69a1d61c0385b1b0b23814be2ca1c7c6d6644b4)
 - [Wanda](https://github.com/locuslab/wanda/tree/8e8fc87b4a2f9955baa7e76e64d5fce7fa8724a6)
-- [Quantisation](https://github.com/zzwjames/FailureLLMUnlearning/blob/10131ae25f55f1d8feb744eabb235ffc3f094b1b/utils.py)
+- [Quantisation in the original experiments](https://github.com/zzwjames/FailureLLMUnlearning/blob/10131ae25f55f1d8feb744eabb235ffc3f094b1b/utils.py)
 - [Task vectors](https://github.com/mlfoundations/task_vectors/tree/826a64c67082fab0f40628233287948f0f8d7fa3)
 - [EMBER](https://github.com/ClarSu/EMBER-Embedding-Erasure/tree/14d6f6dc594cb74a0c9d70e567b3162561d2d10b)
 - [MaxEnt](https://github.com/AddieFoote/distillation-robustify-unlearning/tree/edbf11189155c6bae81f5942df928c6ec2c5ac34)

@@ -131,26 +131,20 @@ def wanda_(model, sparsity, dev, calib=None):
 def bnb_(model_path, v):
     from transformers import AutoModelForCausalLM, BitsAndBytesConfig
 
-    if v in ("bnb4", "bnb8"):
-        load_model = P2.component(
-            "zhang_quant/utils.py",
-            "load_model",
-            {
-                "BitsAndBytesConfig": BitsAndBytesConfig,
-                "AutoModelForCausalLM": AutoModelForCausalLM,
-                "torch": torch,
-                "print": lambda *a, **k: None,
-            },
-        )
-        m = load_model(str(model_path), None, int(v == "bnb4"), int(v == "bnb8"), None, None)
-        return m.eval(), {"source": "FailureLLMUnlearning utils.py load_model @ 10131ae, unchanged"}
-    m = AutoModelForCausalLM.from_pretrained(
-        str(model_path),
-        device_map="auto",
-        torch_dtype=torch.float32,
-        quantization_config=BitsAndBytesConfig(load_in_4bit=True),
+    # Keep the library's default dtype for LLM.int8. FP4 variants differ in
+    # the precision of the layers left unquantised, not the compute dtype.
+    options = {"device_map": "auto"}
+    if v == "bnb8":
+        config = BitsAndBytesConfig(load_in_8bit=True)
+    elif v in ("bnb4_f32", "bnb4"):
+        config = BitsAndBytesConfig(load_in_4bit=True)
+        options["torch_dtype"] = torch.float32 if v == "bnb4_f32" else torch.bfloat16
+    else:
+        raise ValueError(f"Unknown bitsandbytes variant: {v}")
+    model = AutoModelForCausalLM.from_pretrained(
+        str(model_path), quantization_config=config, **options
     )
-    return m.eval(), {"source": "load_in_4bit as load_model, unquantised parts fp32 (adapted)"}
+    return model.eval(), {"source": f"Transformers BitsAndBytesConfig ({v})"}
 
 
 def apply_variant(base, v, dev, model_path=None):

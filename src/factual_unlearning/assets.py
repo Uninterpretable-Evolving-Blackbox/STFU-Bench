@@ -76,7 +76,10 @@ def verify_assets(assets=None, *, tier="initial", runner=None, diagnostics=False
         except (ValueError, OSError) as exc:
             failed["att/O_s2_0"] = str(exc)
         try:
-            check_vendor((root if runner is None else Path(runner)) / "vendor_src")
+            check_vendor(
+                (root if runner is None else Path(runner)) / "vendor_src",
+                external=runner is not None,
+            )
         except (ValueError, OSError) as exc:
             failed["vendor_src"] = str(exc)
     if failed:
@@ -89,11 +92,10 @@ def verify_assets(assets=None, *, tier="initial", runner=None, diagnostics=False
 
 
 # These files are fetched only by an explicit prepare --download. The full runner
-# reads three named definitions and checks each file again immediately before use.
+# reads two Wanda definitions and checks each file again immediately before use.
 _WANDA = (
     "https://raw.githubusercontent.com/locuslab/wanda/8e8fc87b4a2f9955baa7e76e64d5fce7fa8724a6/lib/"
 )
-_QUANT = "https://raw.githubusercontent.com/zzwjames/FailureLLMUnlearning/10131ae25f55f1d8feb744eabb235ffc3f094b1b/"
 VENDOR = {
     "wanda/lib/prune.py": (
         _WANDA + "prune.py",
@@ -103,14 +105,20 @@ VENDOR = {
         _WANDA + "layerwrapper.py",
         "5d2d01017407f61052a5adb11d8a9590f52147f9609ad01a141ae61ccbf9edd2",
     ),
-    "zhang_quant/utils.py": (
-        _QUANT + "utils.py",
-        "1db865f108a28d4c5c1df0228e79a716230aae76fc80bba1c3f43347260cb0b6",
-    ),
 }
+# The optional external P2 checkout still needs its original dependency.
+# Keep the identity check separate from the packaged download manifest.
+_EXTERNAL_QUANT_SHA256 = "1db865f108a28d4c5c1df0228e79a716230aae76fc80bba1c3f43347260cb0b6"
 
 
-def check_vendor(directory):
+def check_vendor(directory, *, external=False):
+    if external:
+        helper = Path(directory) / "zhang_quant/utils.py"
+        if not helper.is_file() or sha256_file(helper) != _EXTERNAL_QUANT_SHA256:
+            raise ValueError(
+                "External P2 checkout requires its own verified zhang_quant/utils.py. "
+                "Omit --runner to use the packaged implementation."
+            )
     for rel, (_, expected) in VENDOR.items():
         file = Path(directory) / rel
         if not file.is_file() or sha256_file(file) != expected:

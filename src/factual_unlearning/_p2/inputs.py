@@ -1,4 +1,4 @@
-"""P2 text ranges, plus three components loaded from the exact original sources."""
+"""P2 text ranges and the two pinned Wanda components."""
 
 import ast
 import hashlib
@@ -20,6 +20,8 @@ def configure(root):
 
 
 def component(relative, name, namespace):
+    if relative not in VENDOR:
+        raise ValueError("Unknown source for the packaged runner.")
     path = SOURCES / relative
     data = path.read_bytes()
     if hashlib.sha256(data).hexdigest() != VENDOR[relative][1]:

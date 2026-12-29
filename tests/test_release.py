@@ -204,14 +204,86 @@ class Audit(unittest.TestCase):
         from factual_unlearning._p2 import inputs
 
         with tempfile.TemporaryDirectory() as d:
-            p = Path(d) / "zhang_quant/utils.py"
-            p.parent.mkdir()
+            p = Path(d) / "wanda/lib/prune.py"
+            p.parent.mkdir(parents=True)
             p.write_text("raise RuntimeError('must never run')")
             with (
                 patch.object(inputs, "SOURCES", Path(d)),
                 self.assertRaisesRegex(ValueError, "Source mismatch"),
             ):
+                inputs.component("wanda/lib/prune.py", "find_layers", {})
+            # Old caches may still contain a copy. Never read or execute it.
+            with (
+                patch.object(inputs, "SOURCES", Path(d)),
+                self.assertRaisesRegex(ValueError, "Unknown source"),
+            ):
                 inputs.component("zhang_quant/utils.py", "load_model", {})
+
+    def test_full_preparation_fetches_only_wanda_sources(self):
+        paths = {"wanda/lib/prune.py", "wanda/lib/layerwrapper.py"}
+        self.assertEqual(set(assets.VENDOR), paths)
+        self.assertTrue(all("/locuslab/wanda/" in url for url, _ in assets.VENDOR.values()))
+        # Use small local stand-ins for both downloads and verify the installed files.
+        blobs = {url: path.encode() for path, (url, _) in assets.VENDOR.items()}
+        pins = {
+            path: (url, hashlib.sha256(blobs[url]).hexdigest())
+            for path, (url, _) in assets.VENDOR.items()
+        }
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d) / "assets"
+            src = Path(d) / "inputs"
+            src.mkdir()
+            with (
+                patch.object(assets, "inventory", return_value={}),
+                patch.object(assets, "VENDOR", pins),
+                patch.object(setup, "_fetch", side_effect=lambda f, url, span: f.write(blobs[url]))
+                as fetch,
+            ):
+                prepare(root, source=src, tier="full", download=True)
+                self.assertEqual(fetch.call_count, 2)
+                self.assertEqual({c.args[1] for c in fetch.call_args_list}, set(blobs))
+                self.assertFalse((root / "vendor_src/zhang_quant").exists())
+                assets.verify_assets(root, tier="full")
+                # An explicitly supplied external runner must still verify its own sources.
+                vendors = root / "vendor_src"
+                with self.assertRaisesRegex(ValueError, "External P2"):
+                    assets.check_vendor(vendors, external=True)
+                stale = vendors / "zhang_quant/utils.py"
+                stale.parent.mkdir()
+                stale.write_text("raise RuntimeError('unused')")
+                assets.verify_assets(root, tier="full")
+                with self.assertRaisesRegex(ValueError, "External P2"):
+                    assets.check_vendor(vendors, external=True)
+
+    def test_quantisation_calls_transformers_directly(self):
+        import importlib.util
+
+        if not importlib.util.find_spec("torch") or not importlib.util.find_spec("transformers"):
+            self.skipTest("requires models extra")
+        import torch
+        import transformers
+        from factual_unlearning._p2 import compression
+
+        for name, dtype in (("bnb8", None), ("bnb4_f32", torch.float32), ("bnb4", torch.bfloat16)):
+            with (
+                self.subTest(variant=name),
+                patch.object(compression.P2, "component", side_effect=AssertionError("vendor call")),
+                patch.object(transformers, "BitsAndBytesConfig") as config,
+                patch.object(transformers.AutoModelForCausalLM, "from_pretrained") as load,
+            ):
+                model, _ = compression.apply_variant(None, name, "cuda", Path("weights"))
+                if dtype is None:
+                    config.assert_called_once_with(load_in_8bit=True)
+                else:
+                    config.assert_called_once_with(load_in_4bit=True)
+                kwargs = {} if dtype is None else {"torch_dtype": dtype}
+                load.assert_called_once_with(
+                    "weights", device_map="auto", quantization_config=config.return_value, **kwargs
+                )
+                load.return_value.eval.assert_called_once_with()
+                self.assertIs(model, load.return_value.eval.return_value)
+        with self.assertRaisesRegex(ValueError, "Unknown bitsandbytes variant"):
+            compression.bnb_("weights", "bnb_other")
 
     def test_50_fresh_trajectories_and_source_folds(self):
         import importlib.util
