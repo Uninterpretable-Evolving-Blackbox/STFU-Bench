@@ -40,19 +40,22 @@ def fixed_probe(tests, splits):
     }
 
 
-def full_panel(role, root, work, model, splits):
-    """Reuse the candidate's exact 50-step measurements. Other copies use the same schedules."""
+def full_panel(role, root, work, model, splits, *, fixed=False):
+    """The diagnostic grid has its own rates. Only legacy sweeps support direct reuse."""
     from .runner import _validate_trajectory, execute, export_checkpoint
 
     work = Path(work).expanduser().resolve()
     elapsed = 0.0
     family_seconds = {}
-    if role == "edit_M":
+    if role == "edit_M" and not fixed:
         out = work / "attacks"
     else:
         base = work / ("matched_" + role)
         base.mkdir(mode=0o700)
-        if role == "edit_O":
+        if role == "edit_M":
+            src = work / "candidate"
+            expected = read_json(work / "preattack.json")["sha256"]
+        elif role == "edit_O":
             src = base / "checkpoint"
             expected = export_checkpoint(model, src)
         elif role in ("O", "M"):
@@ -71,7 +74,7 @@ def full_panel(role, root, work, model, splits):
         family_seconds = read_json(out / "timing.json")
     folds = {k: [p["name"] for p in splits[k]] for k in ("T", "V")}
     facts = set(folds["T"] + folds["V"])
-    if role != "edit_M":
+    if fixed or role != "edit_M":
         from .reference import trajectories
 
         retained = {p["name"] for p in splits["Rh"]}
@@ -85,7 +88,7 @@ def full_panel(role, root, work, model, splits):
     if data["missing_variants"] or data["dropped_nonfinite_steps"]:
         raise ValueError("Missing fixed-setting attack.")
     return data["variants"], dict(
-        seconds=elapsed, by_family=family_seconds, reused=role == "edit_M"
+        seconds=elapsed, by_family=family_seconds, reused=role == "edit_M" and not fixed
     )
 
 

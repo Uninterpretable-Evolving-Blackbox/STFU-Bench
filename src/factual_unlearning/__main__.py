@@ -10,6 +10,7 @@ from . import (
     demo,
     evaluate,
     from_scores,
+    score_recovery,
     prepare,
     replay,
     verify_assets,
@@ -52,9 +53,14 @@ def main():
         help="Use the unchanged taught model, or edit its weights with one gradient-difference pass.",
     )
     run.add_argument("--batch-size", type=int, default=4, help="Evaluation prompt batch size.")
-    scores = sub.add_parser("score", help="Evaluate matched per-fact JSON files.")
+    scores = sub.add_parser(
+        "score", help="Historical rule only. Evaluate matched per-fact JSON files."
+    )
     scores.add_argument("candidate", type=Path)
     scores.add_argument("reference", type=Path)
+    fixed = sub.add_parser("score-recovery", help="Score saved fixed Set 2 measurements offline.")
+    fixed.add_argument("workdir", type=Path, help="Directory with preattack.json and attacks/")
+    fixed.add_argument("--facts", type=Path, required=True, help="Original Set 2 proteins.csv")
     combined = sub.add_parser("compare", help="Compare reports produced by the same protocol.")
     combined.add_argument("inputs", nargs="+", type=Path)
     archive = sub.add_parser(
@@ -98,20 +104,20 @@ def main():
     run.add_argument(
         "--runner",
         type=Path,
-        help="Optional original P2 checkout. The default is the packaged runner.",
+        help="Use the historical P2 checkout and historical verdict. Default uses the fixed eight.",
     )
     run.add_argument(
         "--workdir",
         type=Path,
         help="New private directory for a full run. Defaults to the output prefix plus -work.",
     )
-    for parser in (run, example, scores, combined, recorded, archive):
+    for parser in (run, example, scores, fixed, combined, recorded, archive):
         parser.add_argument(
             "--explain",
             action="store_true",
             help="Include confidence intervals and explanations in terminal and text reports.",
         )
-    for parser in (run, example, scores, combined, recorded):
+    for parser in (run, example, scores, fixed, combined, recorded):
         parser.add_argument(
             "--out",
             type=Path,
@@ -157,7 +163,11 @@ def main():
             output_path(a.out, suffix).resolve() for suffix in (".html", ".txt", ".json")
         }:
             p.error("Choose an output prefix that does not overwrite the input.")
-        if a.command == "demo":
+        if a.command == "score-recovery":
+            if output_path(a.out, ".json").resolve().is_relative_to(a.workdir.resolve()):
+                p.error("Save the report outside the input directory.")
+            report = score_recovery(a.workdir, facts=a.facts)
+        elif a.command == "demo":
             report = demo()
         elif a.command == "score":
             report = from_scores(

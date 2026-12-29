@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "factual-unlearning"
-version = "0.2.0rc2"
+version = "0.2.0rc3"
 description = "Twin-calibrated factual unlearning evaluation on fictional proteins"
 requires-python = ">=3.10"
 dependencies = []

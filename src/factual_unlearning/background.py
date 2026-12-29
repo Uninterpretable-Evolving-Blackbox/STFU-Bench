@@ -17,7 +17,8 @@ def validate_limit(mode):
 def compare_limits(eligibility, mode):
     """Use the measured pre-attack increase, always against the original model."""
     validate_limit(mode)
-    if eligibility["source_web_loss"] != SET2_SOURCE_LOSS:
+    from .fixed import SOURCE_LOSS
+    if eligibility["source_web_loss"] not in (SET2_SOURCE_LOSS, SOURCE_LOSS):
         raise ValueError("The twin limit applies only to the original Set 2 background panel.")
     practical = eligibility["max_delta_pre_web"]
     change = eligibility["delta_pre_web"]

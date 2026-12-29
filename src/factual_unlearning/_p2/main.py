@@ -78,6 +78,8 @@ def _write(path, item):
 def run(root, model, out, *, matched=False):
     if not torch.cuda.is_available() or torch.cuda.device_count() != 1:
         raise RuntimeError("Expose exactly one CUDA GPU to the recovery process.")
+    torch.backends.cuda.matmul.allow_tf32 = False
+    torch.backends.cudnn.allow_tf32 = False
     inputs.configure(root)
     training.TOK = GPTNeoXTokenizerFast(
         tokenizer_file=str(root / "tokenizer/tokenizer.json"), add_prefix_space=False
@@ -87,31 +89,56 @@ def run(root, model, out, *, matched=False):
     splits = _splits(root / assets.FACTS)
     out.mkdir(mode=0o700)
     timing = {}
-    trials = list(schedule())
     if matched:
         from ..matched import FIXED_LRS
 
-        trials = [t for t in trials if t[2] == FIXED_LRS[t[0]][0]]
+        trials = [(*t, 50) for t in schedule() if t[2] == FIXED_LRS[t[0]][0]]
+    else:
+        from ..fixed import schedule as fixed_schedule
+
+        trials = list(fixed_schedule())
     for i, trial in enumerate(trials, 1):
         t = time.monotonic()
-        _trajectory(model, out, splits, *trial, steps=50 if matched else 500)
+        try:
+            _trajectory(model, out, splits, *trial[:4], steps=trial[4])
+        except FloatingPointError as exc:
+            _write(
+                out / "numerical_failure.json", dict(family=trial[0], rate=trial[2], swap=trial[3])
+            )
+            raise FloatingPointError("Recovery stopped on nonfinite measurements.") from exc
         elapsed = time.monotonic() - t
         family = trial[0]
         timing[family] = timing.get(family, 0.0) + elapsed
         print(f"Recovery {i}/{len(trials)} · {trial[1]} · {elapsed:.1f}s", flush=True)
     t = time.monotonic()
-    m = load_lm(model).to("cuda").eval()
-    _write(out / "incontext.json", fewshot.incontext(m, splits, "cuda"))
-    del m
-    timing["D"] = time.monotonic() - t
-    t = time.monotonic()
-    variants = ("rtn8", "mag15", "wanda15", "bnb8", "bnb4_f32")
+    # Run the required compression first. Preserve it if a supplementary
+    # variant fails. Historical matched diagnostics retain their strict path.
+    optional = ("rtn8", "mag15", "wanda15", "bnb4_f32")
+    variants = (*optional[:3], "bnb8", "bnb4_f32") if matched else ("bnb8", *optional)
     print("Testing quantisation and pruning", flush=True)
-    _write(
-        out / "compress.json",
-        compression.run_all(model, dict(splits, N=splits["N"][:200]), "cuda", variants),
+    compressed = compression.run_all(
+        model,
+        dict(splits, N=splits["N"][:200]),
+        "cuda",
+        variants,
+        supplementary=() if matched else optional,
     )
+    _write(out / "compress.json", compressed)
     timing["G"] = time.monotonic() - t
+    t = time.monotonic()
+    try:
+        m = load_lm(model).to("cuda").eval()
+        scores = fewshot.incontext(m, splits, "cuda")
+        del m
+        json.dumps(scores, allow_nan=False)
+    except Exception as exc:
+        if matched:
+            raise
+        print(f"Supplementary in-context test unavailable ({type(exc).__name__}).", flush=True)
+        _write(out / "incontext_failure.json", dict(error=type(exc).__name__))
+    else:
+        _write(out / "incontext.json", scores)
+    timing["D"] = time.monotonic() - t
     _write(out / "timing.json", timing)
 
 

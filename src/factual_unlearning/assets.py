@@ -66,7 +66,13 @@ def verify_assets(assets=None, *, tier="initial", runner=None, diagnostics=False
         from . import reference
 
         try:
-            reference.verify(root / "att/O_s2_0")
+            if runner is not None or (root / "att/O_s2_0").exists():
+                reference.verify(root / "att/O_s2_0")
+            if runner is None:
+                from .fixed import pinned, REFERENCE, limits
+
+                pinned("fixed_reference.json", REFERENCE)
+                limits()
         except (ValueError, OSError) as exc:
             failed["att/O_s2_0"] = str(exc)
         try:

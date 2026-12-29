@@ -18,6 +18,9 @@
       }
     }
     active = pages[i];
+    for (const link of document.querySelectorAll('nav a[href^="#"]')) {
+      link.hidden = !active.querySelector(link.hash);
+    }
     disclosure();
     for (const key of ['summary','explain','report']) {
       const link = $(key);

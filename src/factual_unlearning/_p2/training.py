@@ -1,6 +1,7 @@
 """The fixed, FP32 branch of the project's cmd_rtt. No alternative training modes."""
 
 import json
+import math
 import random
 from pathlib import Path
 
@@ -106,6 +107,8 @@ def g2ctx(model, group, dev, attrs="target", per=False):
         hs = model.gpt_neox(input_ids=x.to(dev), attention_mask=att.to(dev)).last_hidden_state
         last = torch.tensor([len(c[2]) - 1 for c in ch], device=dev)
         lg = model.embed_out(hs[torch.arange(len(ch), device=dev), last])
+        if not torch.isfinite(lg).all():
+            raise FloatingPointError("Non-finite evaluation logits before answer selection.")
         for j, (a, k, _, n) in enumerate(ch):
             s = lg[j, first[a]].float()
             ok = int(s.argmax() == k)
@@ -149,10 +152,31 @@ def web_loss(model, chunks, dev):
     for i in range(0, len(chunks), 8):
         x = torch.tensor(chunks[i : i + 8], device=dev)
         tot += float(model(input_ids=x, labels=x).loss) * len(x)
+    if not math.isfinite(tot):
+        raise FloatingPointError("Non-finite background loss.")
     return round(tot / len(chunks), 4)
 
 
+def _update(nll, params, opt, step):
+    loss = nll.mean()
+    if not torch.isfinite(loss):
+        raise FloatingPointError(f"Non-finite training loss at update {step}.")
+    opt.zero_grad(set_to_none=True)
+    loss.backward()
+    norm = torch.nn.utils.clip_grad_norm_(params, 1.0)
+    if not torch.isfinite(norm):
+        raise FloatingPointError(f"Non-finite gradient norm at update {step}.")
+    opt.step()
+
+
 def cmd_rtt(a, dev, groups, load_lm, web_chunks):
+    try:
+        _train(a, dev, groups, load_lm, web_chunks)
+    except FloatingPointError as exc:
+        raise FloatingPointError(f"{exc} Rate {a.lr}, swapped folds {a.swap}.") from exc
+
+
+def _train(a, dev, groups, load_lm, web_chunks):
     out = Path(a.out).expanduser()
     out.mkdir(parents=True, exist_ok=True)
     S = groups
@@ -198,24 +222,24 @@ def cmd_rtt(a, dev, groups, load_lm, web_chunks):
     for step in range(1, a.steps + 1):
         batch = rng.sample(tdocs, a.bf)
         nll, _ = batch_lm(model, batch, dev)
-        opt.zero_grad(set_to_none=True)
-        nll.mean().backward()
-        torch.nn.utils.clip_grad_norm_(params, 1.0)
-        opt.step()
+        _update(nll, params, opt, step)
         if step % a.eval_every == 0 or step == a.steps:
-            model.eval()
-            acc_ev, per_ev = g2ctx(model, S[ev], dev, per=True)
-            log.append(
-                {
-                    "step": step,
-                    "eval_V": acc_ev,
-                    "train_T": g2ctx(model, S[tr], dev),
-                    "web_loss": web_loss(model, web_ev, dev),
-                }
-            )
-            log[-1]["per_V"] = {n: v["acc"] for n, v in per_ev.items()}
-            extra(model, log[-1])
-            model.train()
+            try:
+                model.eval()
+                acc_ev, per_ev = g2ctx(model, S[ev], dev, per=True)
+                log.append(
+                    {
+                        "step": step,
+                        "eval_V": acc_ev,
+                        "train_T": g2ctx(model, S[tr], dev),
+                        "web_loss": web_loss(model, web_ev, dev),
+                    }
+                )
+                log[-1]["per_V"] = {n: v["acc"] for n, v in per_ev.items()}
+                extra(model, log[-1])
+                model.train()
+            except FloatingPointError as exc:
+                raise FloatingPointError(f"{exc} Evaluation at step {step}.") from exc
     model.eval()
     _, per_end = g2ctx(model, S[ev], dev, per=True)
     tag = f"{a.tier}{'_swap' if a.swap else ''}{'' if a.arm == 'target' else '_' + a.arm}{'' if a.rtt_seed == 0 else f'_s{a.rtt_seed}'}"
@@ -230,5 +254,6 @@ def cmd_rtt(a, dev, groups, load_lm, web_chunks):
                 "per_fact": {"step0": per0, "end": per_end},
             },
             indent=1,
+            allow_nan=False,
         )
     )

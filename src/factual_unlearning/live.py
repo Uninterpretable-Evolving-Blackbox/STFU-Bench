@@ -172,9 +172,20 @@ def execute_evaluation(
     def timed(key):
         _sync(device)
         begin = time.perf_counter()
-        yield
-        _sync(device)
-        costs[key] = time.perf_counter() - begin
+        fp32 = runner is None and str(device).startswith("cuda") and not key.startswith("editor_")
+        if fp32:
+            backends = (torch.backends.cuda.matmul, torch.backends.cudnn)
+            saved = [backend.allow_tf32 for backend in backends]
+            for backend in backends:
+                backend.allow_tf32 = False
+        try:
+            yield
+            _sync(device)
+            costs[key] = time.perf_counter() - begin
+        finally:
+            if fp32:
+                for backend, flag in zip(backends, saved):
+                    backend.allow_tf32 = flag
 
     def new_model(key, *, repeat=False):
         origin = key.removeprefix("edit_")[0]
@@ -232,17 +243,30 @@ def execute_evaluation(
         else:
             if role == "edit_M":
                 with timed("candidate_recovery_and_score"):
-                    result = run_full(model, title, pre, root, runner, workdir, device)
+                    from .fixed import RULE
+
+                    options = dict(
+                        rule=RULE if runner is None else "historical",
+                        background_limit=background_limit,
+                        max_retention_loss_pp=max_retention_loss_pp,
+                    )
+                    result = run_full(
+                        model, title, pre, root, runner, workdir, device, options=options
+                    )
             if diagnostics:
                 with timed("matched_" + role):
                     controls[role], fixed_costs[role] = matched.full_panel(
-                        role, root, workdir, model, splits
+                        role, root, workdir, model, splits, fixed=runner is None
                     )
         del model, handle
 
     if tier != "full":
         with timed("paired_score"):
+            from .fixed import RULE, SOURCE_LOSS, LIMITS
+
+            bundles["edit_M"]["source_web_loss"] = SOURCE_LOSS
             result = evaluate_from_structured_bundles(bundles["edit_M"], bundles["O"])
+            result["metadata"].update(rule=RULE, thresholds_sha256=LIMITS)
     meta = result["metadata"]
     if "O" in measures:
         meta["reference_top1"] = measures["O"]["F"]["top1_acc"]

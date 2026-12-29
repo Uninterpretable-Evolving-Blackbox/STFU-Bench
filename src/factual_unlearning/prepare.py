@@ -106,9 +106,12 @@ def prepare(assets=None, *, tier="initial", source=None, download=False, diagnos
     required = files.inventory(tier, diagnostics=diagnostics)
     web = {"tokenizer/tokenizer.json": (_TOKENIZER, None), files.HELD: _background(133000)}
     if tier == "full":
-        if (root / "att/O_s2_0/strong_lr1e-7/rtt_F.json").is_file():
-            reference.verify(root / "att/O_s2_0")
-        else:
+        # The packaged rule carries a compact numerical reference. Keep
+        # legacy assets available when a local P2 bundle supplies them.
+        if not (root / "att/O_s2_0").exists() and (
+            (src is not None and (src / reference.REFERENCE).is_file())
+            or (src is None and download)
+        ):
             required[reference.REFERENCE] = reference.PORTABLE
         web[files.WANDA] = _background(131000)
         for rel, (url, expected) in files.VENDOR.items():

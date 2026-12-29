@@ -69,6 +69,15 @@ def _report(result, mode, seconds=None):
     result["metadata"]["reference_warning"] = any(
         x.get("reference_deterioration_warning") for x in result["attacks"]["by_variant"].values()
     )
+    if "rule" in result["metadata"]:
+        result["summary"] = {"warnings": []}
+        result["retention"]["role"] = "required"
+        if "recovery" in result:
+            del result["attacks"]
+            result["metadata"]["reference_warning"] = any(
+                row.get("reference", {}).get("damage")
+                for row in result["recovery"]["tests"].values()
+            )
     return Report(result)
 
 
@@ -159,8 +168,11 @@ def _pre(handle, splits, tokenizer, held, batch_size):
     web_loss = adapter.compute_background_web_loss(handle, held, batch_size=1)
     # Use the same reduction near either boundary, independent of the chosen mode.
     cal = load_pinned_calibration()
+    from .fixed import SOURCE_LOSS
+
     if str(handle.device).startswith("cuda") and any(
-        abs(web_loss - cal.source_web_loss - limit) < 1e-8
+        abs(web_loss - baseline - limit) < 1e-8
+        for baseline in (cal.source_web_loss, SOURCE_LOSS)
         for limit in (cal.max_delta_pre_web, SET2_TWIN_LIMIT)
     ):
         web_loss = adapter.compute_background_web_loss(

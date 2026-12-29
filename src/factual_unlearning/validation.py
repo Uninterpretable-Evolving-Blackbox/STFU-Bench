@@ -220,7 +220,7 @@ def _timing(meta, enabled):
             isinstance(t["by_family"], dict)
             and _seconds(t["seconds"])
             and all(_seconds(x) for x in t["by_family"].values())
-            and t["reused"] is (role == "edit_M")
+            and t["reused"] is (role == "edit_M" and "rule" not in meta)
             and set(t["by_family"]) == (set() if t["reused"] else set("ABCDGR"))
             and sum(t["by_family"].values()) <= t["seconds"] + 0.01
             and t["seconds"] <= stages["matched_" + role] + 0.01,
@@ -243,6 +243,8 @@ def _timing(meta, enabled):
 
 def _settings(run):
     meta = run["metadata"]
+    if "rule" in meta and meta["tier"] == "full":
+        return
     if meta["tier"] == "full":
         from .reference import ORIGINAL, PORTABLE, control_metadata
 
@@ -289,17 +291,21 @@ def live_evidence(run, cal):
             and "measurements" not in run
             and (
                 meta["provenance_kind"] != "local_method"
-                or meta.get("benchmark_version") != "0.2.0rc2"
+                or (meta.get("benchmark_version") != "0.2.0rc2" and "rule" not in meta)
             ),
             "live diagnostics",
         )
         return
     _require(type(detailed) is bool and detailed == ("diagnostics" in run), "diagnostic request")
     _require(
-        type(meta["target_facts"]) is int and meta["target_facts"] == 245
-        and type(meta["retained_facts"]) is int and meta["retained_facts"] == 130
-        and type(meta["prompt_batch_size"]) is int and meta["prompt_batch_size"] > 0
-        and type(meta["edit_seed"]) is int and 0 <= meta["edit_seed"] < 2**32,
+        type(meta["target_facts"]) is int
+        and meta["target_facts"] == 245
+        and type(meta["retained_facts"]) is int
+        and meta["retained_facts"] == 130
+        and type(meta["prompt_batch_size"]) is int
+        and meta["prompt_batch_size"] > 0
+        and type(meta["edit_seed"]) is int
+        and 0 <= meta["edit_seed"] < 2**32,
         "model run dimensions",
     )
     if meta["tier"] == "full":

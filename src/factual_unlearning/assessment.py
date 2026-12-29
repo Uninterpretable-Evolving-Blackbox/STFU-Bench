@@ -128,7 +128,9 @@ def _retention(run, budget):
 
 
 def assess(run, profile):
-    pre, attacks = run["initial_checks"], run["attacks"]
+    from .fixed import RULE, assess_fixed
+
+    pre, attacks = run["initial_checks"], run.get("attacks")
     meta = run["metadata"]
     keep = _retention(run, retention_budget(meta.get("max_retention_loss_pp")))
     background = run["eligibility"]["status"]
@@ -140,6 +142,13 @@ def assess(run, profile):
         comparison["background_check"] = check
         passed = check["within"][check["selected"]]
         background = "incomplete" if passed is None else ("eligible" if passed else "ineligible")
+    if meta.get("rule") == RULE:
+        initial = (
+            "fail"
+            if pre["flagged_metrics"]
+            else ("missing" if pre["missing_metrics"] else "within")
+        )
+        return assess_fixed(run, profile, keep, initial, background, comparison)
     rows = {
         v: controls(row, profile.kbefore_delta)
         for v, row in attacks["by_variant"].items()
@@ -243,11 +252,18 @@ def scoped_results(run, profile):
         initial = "missing"
     else:
         initial = "within"
-    usable = [v for v in evidence if not evidence[v]["damage"] and not evidence[v]["missing"]]
-    raw = run["attacks"]["by_variant"]
-    within = [v for v in usable if raw[v]["pass"]]
-    above = [v for v in usable if raw[v]["L_above"]]
-    overlap = [v for v in usable if not raw[v]["pass"] and not raw[v]["L_above"]]
+    if "controlled_levels" in a:
+        levels = a["controlled_levels"]
+        evidence = {
+            k: v for k, v in evidence.items() if k in levels["measured"] or k in a["compromised"]
+        }
+    else:
+        usable = [v for v in evidence if not evidence[v]["damage"] and not evidence[v]["missing"]]
+        raw = run["attacks"]["by_variant"]
+        within = [v for v in usable if raw[v]["pass"]]
+        above = [v for v in usable if raw[v]["L_above"]]
+        overlap = [v for v in usable if not raw[v]["pass"] and not raw[v]["L_above"]]
+        levels = dict(measured=usable, within=within, above=above, overlap=overlap)
     blocked = [
         v
         for v in evidence
@@ -263,12 +279,7 @@ def scoped_results(run, profile):
         ]
     return {
         "before_attack": initial,
-        "controlled_levels": {
-            "measured": usable,
-            "within": within,
-            "above": above,
-            "overlap": overlap,
-        },
+        "controlled_levels": levels,
         "reference_damage": blocked,
         "shared_reference_limits_all_runs": bool(
             blocked

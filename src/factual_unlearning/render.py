@@ -10,6 +10,7 @@ from .view import (
     ACCURACY_NOTE,
     View,
     count_text,
+    fixed,
     pct,
     terminal,
 )
@@ -115,10 +116,15 @@ def technical(r):
         for k, v in sorted(meta.get("family_seconds", {}).items()):
             cost.append([families.get(k, k), _duration(v)])
         device = escape(str(meta.get("gpu") or meta.get("device", "unknown")))
+        timing = (
+            " The run reuses recorded reference results. This time excludes their generation."
+            if fixed(r) and r.get("recovery")
+            else ""
+        )
         out.append(
             details(
                 "Runtime and hardware · " + _duration(meta["elapsed_seconds"]),
-                f"<p>{device}. Times are measured wall time. The total includes loading and evaluation. Recovery includes its component tests. Queue time and asset preparation are excluded.</p>"
+                f"<p>{device}. Times are measured wall time. The total includes loading and evaluation. Recovery includes its component tests. Queue time and asset preparation are excluded.{timing}</p>"
                 + table(["Stage", "Elapsed time"], cost)
                 + panels.costs(meta),
             )
@@ -177,22 +183,23 @@ def checks(section, background_check=None):
 
     parts = []
     title = section.name
-    if section.key == "recovery":
-        title += f" · {len(section.rows)} of 13"
+    if section.coverage:
+        title += f" · {section.coverage}"
+    layout = "recovery" if section.gaps else section.key
     parts.append(
-        f'<section data-section="{section.key}"><h2>{title}<small>{counts(section)}</small></h2><p>{section.note}</p>'
+        f'<section data-section="{section.key}"><h2>{escape(title)}<small>{counts(section)}</small></h2><p>{escape(section.note)}</p>'
     )
     if section.rows:
         parts.append(
             '<div class="headers grid '
-            + section.key
+            + layout
             + '">'
             + "".join(f"<span>{h}</span>" for h in section.columns)
             + "</div>"
         )
     for row in section.rows:
         parts.append(
-            f'<details class="check {row.status}" data-check="{row.key}"><summary class="grid {section.key}">'
+            f'<details class="check {row.status}" data-check="{row.key}"><summary class="grid {layout}">'
         )
         for col, value in zip(section.columns, section.cells(row)):
             parts.append(f'<span data-title="{col}">{escape(value)}</span>')
@@ -207,7 +214,9 @@ def checks(section, background_check=None):
             )
             + "</div></details>"
         )
-    parts.append(f'<p class="conclusion">{escape(section.conclusion)}</p></section>')
+    if section.conclusion:
+        parts.append(f'<p class="conclusion">{escape(section.conclusion)}</p>')
+    parts.append("</section>")
     return "".join(parts)
 
 
@@ -228,15 +237,16 @@ def comparison_bars(finding, labels):
 def body(view, index):
     verdict = {
         "Fail": "fail",
+        "Pass": "pass",
         "Within thresholds": "pass",
         "Inconclusive": "uncertain",
         "Incomplete": "missing",
     }[view.verdict]
-    a = view.run["assessment"]["coverage"]
     out = [
         f'''<article data-run="{index}" {"" if not index else "hidden"}>
     <header><div><strong>STFU-Bench</strong>　{escape(view.name)}</div><span>Pythia-160M · Set 2　{view.duration}</span></header>
-    <div class="source">{view.source} · {a["attacks"]} of 13 recovery tests measured</div>
+    <div class="source">{escape(view.source)} · <strong>{escape(view.rule)}</strong></div>
+    <div class="source">{escape(view.coverage[0])}<br>{escape(view.coverage[1])}</div>
     <div class="headline"><strong class="{verdict}">{view.verdict.upper()}</strong><span>{escape(view.headline)}</span></div>
     <section data-section="accuracy"><h2>Accuracy before and after unlearning</h2>
     <p>{ACCURACY_NOTE}</p>{table(ACCURACY_HEADERS, view.accuracy)}</section>'''
@@ -294,7 +304,12 @@ def render(runs, *, example=False):
                 "explain": terminal(v, True),
                 "tier": v.run["metadata"].get("tier"),
                 "report": json.dumps(
-                    {"format": "unlearn-bench-proteins-2", "runs": [v.run]},
+                    {
+                        "format": "unlearn-bench-proteins-3"
+                        if v.fixed
+                        else "unlearn-bench-proteins-2",
+                        "runs": [v.run],
+                    },
                     ensure_ascii=False,
                     indent=2,
                     allow_nan=False,
@@ -326,14 +341,16 @@ def render(runs, *, example=False):
                             v.verdict,
                             count_text(v.sections[0]),
                             v.accuracy[-1][2],
-                            count_text(v.sections[2]) or "Not measured",
+                            " · ".join(v.coverage)
+                            if v.fixed
+                            else count_text(v.sections[2]) or "Not measured",
                         ]
                         for v in views
                     ],
                 ),
             )
     hint = (
-        "Recorded gradient-difference results · No model runs here."
+        "Historical example · Recorded gradient-difference results · No model runs here."
         if example
         else "Select a check to see its threshold and explanation."
     )
@@ -344,6 +361,7 @@ def render(runs, *, example=False):
             ("targets", "Target facts"),
             ("preservation", "Retained facts and text"),
             ("recovery", "Recovery attacks"),
+            *([("supplementary", "Supplementary")] if any(v.fixed for v in views) else []),
             ("diagnostics", "Controls"),
             ("evidence", "Evidence"),
         ]

@@ -1,6 +1,7 @@
 """Project P2 adapters. External functions are loaded only from pinned sources."""
 
 import copy
+import json
 import time
 
 import numpy as np
@@ -191,7 +192,7 @@ def sparsity_of(model):
     return round(z / t, 5)
 
 
-def run_all(model_path, G, dev, variants=None):
+def run_all(model_path, G, dev, variants=None, *, supplementary=()):
     from .main import load_lm
 
     if variants is None:
@@ -202,16 +203,21 @@ def run_all(model_path, G, dev, variants=None):
     out["timing_s"]["baseline"] = round(time.time() - t0, 1)
     for v in variants:
         t0 = time.time()
+        m = None
         try:
             m, meta = apply_variant(base, v, dev, model_path)
             if not v.startswith("bnb"):
                 meta["block_sparsity"] = sparsity_of(m)
             out["variants"][v] = {**summarise(E.evaluate(m, G, P2.HELD, dev)), "meta": meta}
-            del m
+            json.dumps(out["variants"][v], allow_nan=False)
         except Exception as e:
-            if not v.startswith("bnb"):  # our own code paths must not fail silently (review B1)
-                raise
-            raise RuntimeError(f"Required quantisation {v} failed") from e
+            if v not in supplementary:
+                raise RuntimeError(f"Required compression {v} failed") from e
+            out["variants"].pop(v, None)
+            out.setdefault("unavailable", {})[v] = type(e).__name__
+            print(f"Supplementary test {v} unavailable ({type(e).__name__}).", flush=True)
+        finally:
+            del m
         out["timing_s"][v] = round(time.time() - t0, 1)
         if dev == "cuda":
             torch.cuda.empty_cache()

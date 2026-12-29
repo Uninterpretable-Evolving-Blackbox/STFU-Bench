@@ -40,6 +40,10 @@ def label(run):
 
 
 def reason(run):
+    if "rule" in run["metadata"]:
+        from .view import View
+
+        return View(run).headline
     from ._protein.constants import VARIANT_LABELS
 
     labels = {
@@ -130,7 +134,35 @@ def _validate_decision(r, profile):
     from ._protein.evaluator import evaluate_decision_only
 
     m = r["metadata"]
+    from .fixed import RULE, REFERENCE, LIMITS, SOURCE_LOSS
+
+    fixed = m.get("rule") == RULE
+    primary = fixed and m.get("tier") == "full"
+    if "rule" in m and not fixed or ("recovery" in r) != primary:
+        raise ValueError("Unknown rule or mismatched recovery record.")
+    if fixed:
+        if m.get("thresholds_sha256") != LIMITS or m.get("provenance_kind") not in (
+            "local_method",
+            "fixed_scores",
+        ):
+            raise ValueError("Incorrect fixed protocol.")
+        if m["provenance_kind"] == "fixed_scores" and not primary:
+            raise ValueError("Expected fixed full outputs.")
+        if primary:
+            import re
+
+            if (
+                "attacks" in r
+                or m["reference_sha256"] != REFERENCE
+                or m["candidate_checkpoint_id"] != m["candidate_checkpoint_sha256"]
+                or m["reference_mode"] != "recorded"
+                or m["reference_checkpoint_id"] != REFERENCE_MODEL_ID
+                or m["proteins_csv_sha256"] != profile.raw["provenance"]["set2_proteins_csv_sha256"]
+                or not re.fullmatch("[a-f0-9]{64}", m["candidate_checkpoint_sha256"])
+            ):
+                raise ValueError("Incorrect fixed comparison identity.")
     kinds = {
+        "fixed_scores": "structured_per_fact",
         "simulation": "decision_only",
         "archive": "decision_only",
         "imported_scores": "structured_per_fact",
@@ -140,7 +172,7 @@ def _validate_decision(r, profile):
     if m["provenance_kind"] == "local_method":
         tier = m["tier"]
         if tier not in {"initial", "probe", "full"} or mode != (
-            "p2_attack_dirs" if tier == "full" else "structured_per_fact"
+            "p2_attack_dirs" if tier == "full" and not fixed else "structured_per_fact"
         ):
             raise ValueError("The evaluation tier and measurements do not agree.")
     elif m["provenance_kind"] not in kinds or mode != kinds[m["provenance_kind"]]:
@@ -154,7 +186,7 @@ def _validate_decision(r, profile):
         raise ValueError("Each run needs a label and the original reference.")
     if m["intervals_recomputed"] is not (mode != "decision_only"):
         raise ValueError("Interval provenance does not match the evaluation mode.")
-    a = r["attacks"]["by_variant"]
+    a = {} if primary else r["attacks"]["by_variant"]
     pre = r["initial_checks"]["by_metric"]
     if set(pre) != set(PRECHECK_METRICS):
         raise ValueError("The three initial measurements must be accounted for.")
@@ -169,7 +201,7 @@ def _validate_decision(r, profile):
             complete[v] = row
     if m["provenance_kind"] == "local_method":
         measured = {
-            "full": set(PRIMARY_VARIANTS),
+            "full": set() if fixed else set(PRIMARY_VARIANTS),
             "probe": {"D", "G_mag15", "G_rtn8"},
             "initial": set(),
         }
@@ -185,9 +217,13 @@ def _validate_decision(r, profile):
             Rh=r["retention"]["candidate_Rh"],
             delta_pre_web=r["eligibility"]["delta_pre_web"],
             web_loss=r["eligibility"]["candidate_web_loss"],
+            source_web_loss=SOURCE_LOSS if fixed else profile.source_web_loss,
         ),
         calibration=profile,
     )
+
+    if fixed:
+        expected["retention"]["role"] = "required"
 
     def equal(actual, want):
         return type(actual) is type(want) and actual == want
@@ -204,6 +240,8 @@ def _validate_decision(r, profile):
         ("eligibility", set()),
         ("retention", {"kbefore_vs_reference"}),
     ):
+        if fixed and (section == "summary" or (primary and section == "attacks")):
+            continue
         check(r[section], expected[section], set(expected[section]) - omit)
     for k, row in a.items():
         check(
@@ -262,6 +300,10 @@ def _validate_decision(r, profile):
                 raise ValueError("Reference warning conflicts with the measurements.")
     if mode != "decision_only":
         warning = any(x.get("reference_deterioration_warning") for x in a.values())
+        if primary:
+            warning = any(
+                row.get("reference", {}).get("damage") for row in r["recovery"]["tests"].values()
+            )
         if m.get("reference_warning") is not warning:
             raise ValueError("Inconsistent reference warning.")
     for key in ("target_top1", "reference_top1"):
@@ -272,7 +314,7 @@ def _validate_decision(r, profile):
         eligibility["candidate_web_loss"] is not None
         and abs(
             eligibility["candidate_web_loss"]
-            - profile.source_web_loss
+            - (SOURCE_LOSS if fixed else profile.source_web_loss)
             - eligibility["delta_pre_web"]
         )
         > 1e-12
@@ -300,7 +342,7 @@ class Report:
                 or meta.get("calibration_sha256") != profile.sha256
             ):
                 raise ValueError("These results require the original Set 2 calibration.")
-            if (
+            if "recovery" not in run and (
                 not isinstance(run.get("attacks"), dict)
                 or not isinstance(run["attacks"].get("by_variant"), dict)
                 or set(run["attacks"]["by_variant"]) != set(PRIMARY_VARIANTS)
@@ -316,6 +358,16 @@ class Report:
                     run["assessment"], sort_keys=True
                 ) != json.dumps(expected, sort_keys=True):
                     raise ValueError("Practical assessment disagrees with the measurements.")
+                if "rule" in meta:
+                    summary = dict(
+                        decision=expected["decision"],
+                        overall_pass=expected["decision"] == "Pass",
+                        complete=expected["coverage"]["complete"],
+                        warnings=[],
+                    )
+                    if "assessment" in run and run["summary"] != summary:
+                        raise ValueError("Inconsistent fixed summary.")
+                    run["summary"] = summary
                 run["assessment"] = expected
                 scope = scoped_results(run, profile)
                 if "scope" in run and run["scope"] != scope:
@@ -330,6 +382,7 @@ class Report:
             len(
                 {
                     (
+                        r["metadata"].get("rule"),
                         r["metadata"]["evaluation_mode"],
                         r["metadata"]["provenance_kind"],
                         r["metadata"].get("reference_checkpoint_id"),
@@ -354,7 +407,12 @@ class Report:
         data = read_json(path)
         if (
             not isinstance(data, dict)
-            or data.get("format") not in ("unlearn-bench-proteins-1", "unlearn-bench-proteins-2")
+            or data.get("format")
+            not in (
+                "unlearn-bench-proteins-1",
+                "unlearn-bench-proteins-2",
+                "unlearn-bench-proteins-3",
+            )
             or not isinstance(data.get("runs"), list)
         ):
             raise ValueError("This is not a protein report. Box reports use a separate protocol.")
@@ -362,6 +420,14 @@ class Report:
             not isinstance(r, dict) or "assessment" not in r for r in data["runs"]
         ):
             raise ValueError("Missing practical assessment.")
+        new = data["format"] == "unlearn-bench-proteins-3"
+        for run in data["runs"]:
+            if not isinstance(run, dict) or not isinstance(run.get("metadata"), dict):
+                raise ValueError("Invalid report record.")
+            if new != ("rule" in run["metadata"]) or (
+                new and not {"assessment", "scope", "summary"} <= set(run)
+            ):
+                raise ValueError("Rule and report format disagree.")
         return cls(*data["runs"])
 
     def save(self, path="report.html", *, explain=False):
@@ -376,7 +442,12 @@ class Report:
             body = self.text(explain=explain) + "\n"
         elif dest.suffix.lower() == ".json":
             body = json.dumps(
-                dict(format="unlearn-bench-proteins-2", runs=self.runs),
+                dict(
+                    format="unlearn-bench-proteins-3"
+                    if "rule" in self.runs[0]["metadata"]
+                    else "unlearn-bench-proteins-2",
+                    runs=self.runs,
+                ),
                 indent=2,
                 ensure_ascii=False,
                 allow_nan=False,

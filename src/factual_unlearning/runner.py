@@ -65,10 +65,7 @@ def _validate_trajectory(raw, expected, retained, steps, relative, *, require_en
         # The public full runner reports averages rounded to four places.
         # Allow rounding on both the underlying values and the summary.
         for i, point in enumerate(points):
-            targets = (
-                point["per_V"] if i else
-                {k: v["acc"] for k, v in endpoints["step0"].items()}
-            )
+            targets = point["per_V"] if i else {k: v["acc"] for k, v in endpoints["step0"].items()}
             for key, values in (("eval_V", targets), ("Rh", point["per_Rh"])):
                 if key in point and (
                     not values or abs(sum(values.values()) / len(values) - point[key]) > 0.000100001
@@ -77,7 +74,7 @@ def _validate_trajectory(raw, expected, retained, steps, relative, *, require_en
         # Some legacy fixtures have only step-zero accuracies. The full
         # trainer produces both endpoints, including answer probabilities.
         native = require_end or "args" in raw or "end" in endpoints
-        for key in (("step0", "end") if native else ("step0",)):
+        for key in ("step0", "end") if native else ("step0",):
             rows = endpoints[key]
             if not isinstance(rows, dict) or set(rows) != expected:
                 invalid()
@@ -104,15 +101,15 @@ def _complete(directory, splits, *, require_end=False):
         file = directory / relative
         raw = read_json(file)
         expected = targets if group == "F" else set(folds[group])
-        _validate_trajectory(
-            raw, expected, retained, 500, relative, require_end=require_end
-        )
+        _validate_trajectory(raw, expected, retained, 500, relative, require_end=require_end)
     curves = read_json(directory / "incontext.json")
     if set(curves) != {"0", "3", "10"} or any(set(x) != targets for x in curves.values()):
         raise ValueError("Missing in-context scores or mismatched subjects.")
     data = load_p2_attack_dir(directory, folds, targets)
-    if data["dropped_nonfinite_steps"] or data["missing_variants"] or any(
-        set(v["cross"]) != targets for v in data["variants"].values()
+    if (
+        data["dropped_nonfinite_steps"]
+        or data["missing_variants"]
+        or any(set(v["cross"]) != targets for v in data["variants"].values())
     ):
         raise ValueError(
             "The full run requires all 13 attacks on exactly 245 matched target facts."
@@ -138,13 +135,13 @@ def preflight(root, runner, workdir, splits, device):
                 f"Full recovery needs {package}. Install factual-unlearning[full]."
             ) from exc
     assets.check_vendor((Path(runner) if runner is not None else root) / "vendor_src")
+    if runner is None:
+        return
     kind = reference.verify(root / "att/O_s2_0")
     if kind == reference.PORTABLE:
         reference.expand(root / "att/O_s2_0", splits)
     else:
         _complete(root / "att/O_s2_0", splits)
-    if runner is None:
-        return
     for name, expected in PINS.items():
         if sha256_file(Path(runner) / name) != expected:
             raise ValueError(f"Unexpected P2 implementation in {name}.")
@@ -260,7 +257,7 @@ def execute(root, dest, out, work, runner=None, *, matched=False):
     return recovery_seconds
 
 
-def run_full(model, title, pre, root, runner, workdir, device):
+def run_full(model, title, pre, root, runner, workdir, device, *, options=None):
     from transformers import GPTNeoXForCausalLM
 
     from ._protein.evaluator import evaluate_from_p2_dirs
@@ -280,12 +277,24 @@ def run_full(model, title, pre, root, runner, workdir, device):
     weights = export_checkpoint(model, dest)
     initial = work / "preattack.json"
     initial.write_text(
-        json.dumps(dict(name=title, sha256=weights, pre_attack=pre), allow_nan=False)
+        json.dumps(
+            dict(name=title, sha256=weights, pre_attack=pre, options=options), allow_nan=False
+        )
     )
     out = work / "attacks"
     recovery_seconds = execute(root, dest, out, work, runner)
     if weights != sha256_file(dest / "model.safetensors"):
         raise ValueError("The candidate changed during the recovery tests.")
+    if runner is None:
+        from .fixed import result as fixed_result
+
+        result = fixed_result(title, pre, _splits(root / assets.FACTS), out, weights)
+        result["metadata"].update(
+            runner="packaged",
+            recovery_seconds=recovery_seconds,
+            family_seconds=json.loads((out / "timing.json").read_text()),
+        )
+        return result
     _complete(out, _splits(root / assets.FACTS), require_end=True)
     ref_sha = reference.verify(root / "att/O_s2_0")
     result = evaluate_from_p2_dirs(
