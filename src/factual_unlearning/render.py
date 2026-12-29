@@ -349,11 +349,13 @@ def render(runs, *, example=False):
                     ],
                 ),
             )
-    hint = (
-        "Historical example · Recorded gradient-difference results · No model runs here."
-        if example
-        else "Select a check to see its threshold and explanation."
-    )
+    hint = "Select a check to see its threshold and explanation."
+    if example:
+        hint = (
+            "Recorded gradient-difference evaluation · 0.2.0rc3 · No model runs here."
+            if views[0].fixed
+            else "Historical example · Recorded gradient-difference results · No model runs here."
+        )
     links = "".join(
         f'<a href="#{slug}">{text}</a>'
         for slug, text in [

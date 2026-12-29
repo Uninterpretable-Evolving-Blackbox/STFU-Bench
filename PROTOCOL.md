@@ -6,11 +6,11 @@ A new [full evaluation](#full-recovery-evaluation) runs **five pre-attack checks
 
 ## Try the report
 
-Run `python3 quickstart.py` from the repository root and open `demo/report.html`. This works offline with Python 3.10+ and no additional packages. Select Full or Quick (`probe`) to inspect two earlier recordings of the same one-pass gradient-difference procedure. The results are saved in `demo/report.json` and `demo/report-quick.json` respectively.
+Run `python3 quickstart.py` from the repository root and open `demo/report.html`. This works offline with Python 3.10+ and no additional packages. The default example comes from the [verified 0.2.0rc3 run](SOURCE_NOTES.md#rc3-verification) with all eight required and five supplementary recovery tests. Optional diagnostics were off.
 
-The recorded Full evaluation selected attack settings separately for each model and used the earlier 13-test rule. Eight attacks impaired the twin in that recording. New full runs use the [fixed settings](#required-recovery-tests) below.
+Use `python3 quickstart.py --explain` for more detail in the terminal and saved text. To change the output prefix, use `--out results/example`.
 
-Add `--explain` for detailed terminal and text output. In Python, use `report.text(explain=True)` or `report.save("details.txt", explain=True)`. The HTML includes the complete report JSON. Share it only where you would share the JSON itself.
+For the matched diagnostics in §7 of the manuscript, run `python3 quickstart.py --legacy` and open `demo/legacy.html`. The Quick and Full recordings used 0.2.0rc2. The earlier Full evaluation selected settings separately for each model and included all 13 tests in the verdict. Eight attacks impaired the twin in that recording.
 
 For four simulated cases, run `python3 quickstart.py demo --out demo/simulated`. To compare the twelve historical method configurations, supply the authorised archive of fourteen aggregate tables and its original checksum manifest.
 
@@ -222,4 +222,4 @@ Packaged runs use `unlearn-bench-proteins-3`. The loader also reads formats 1 an
 
 ### Earlier scoring routes
 
-The [per-fact import](SCORES.md) through `bench.from_scores(candidate, reference)` or `score`, the optional external P2 runner (`runner=` or `--runner`), the bundled recordings, simulated cases and archive replay retain the earlier rules. The external runner requires the original checkout, its adjacent modules, vendored files, cached tokeniser and reference assets. See [the runner checks](src/factual_unlearning/runner.py). The earlier search used target labels from the opposite group to select settings. Its full-weight relearning limit of 11.87 pp applies only to that search.
+The [per-fact import](SCORES.md) through `bench.from_scores(candidate, reference)` or `score`, the optional external P2 runner (`runner=` or `--runner`), the `--legacy` recordings, simulated cases and archive replay retain the earlier rules. The external runner requires the original checkout, its adjacent modules, vendored files, cached tokeniser and reference assets. See [the runner checks](src/factual_unlearning/runner.py). The earlier search used target labels from the opposite group to select settings. Its full-weight relearning limit of 11.87 pp applies only to that search.

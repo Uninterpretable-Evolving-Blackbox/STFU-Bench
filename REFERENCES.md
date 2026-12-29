@@ -80,8 +80,8 @@ The article and these citations identify the editions used. The linked code revi
 
 ## Software, checkpoints and implementations
 
-- [STFU-Bench 0.2.0rc3](https://github.com/Uninterpretable-Evolving-Blackbox/STFU-Bench/tree/ac1d583f1ac266d16984e395af4916270a9e2926). Revision ac1d583. The [full evaluation in the README](README.md#what-the-evaluation-reveals) uses this version.
-- [STFU-Bench](https://github.com/Uninterpretable-Evolving-Blackbox/STFU-Bench/tree/05fee1d5c46dd875d7322d62f2238cb642bf95fe). STFU-Bench contributors. Software v0.2.0rc2, revision 05fee1d. The bundled Quick start recording and the worked example in §7 of the manuscript use this revision.
+- [STFU-Bench 0.2.0rc3](https://github.com/Uninterpretable-Evolving-Blackbox/STFU-Bench/tree/ac1d583f1ac266d16984e395af4916270a9e2926). Revision ac1d583. The default [Quick start](README.md#quick-start) and [full evaluation in the README](README.md#what-the-evaluation-reveals) use this version.
+- [STFU-Bench](https://github.com/Uninterpretable-Evolving-Blackbox/STFU-Bench/tree/05fee1d5c46dd875d7322d62f2238cb642bf95fe). STFU-Bench contributors. Software v0.2.0rc2, revision 05fee1d. The `--legacy` recordings and the worked example in §7 of the manuscript use this revision.
 - [LETHE-Bench](https://github.com/Kp759/LETHE-bench/blob/638c4096176b0f6a6f56c9616b8cd0b14335ff6e/BENCHMARK_SPEC.md). Kp759. Benchmark specification for fact-level unlearning, revision 638c409. Sections on indirect and cross-lingual questions inform the comparison in Appendix A.
 - [Pythia-160M-deduped](https://huggingface.co/EleutherAI/neox-ckpt-pythia-160m-deduped-v1/tree/4a02faceb2d3c71e69d3d849df58ca373d091a74). EleutherAI. NeoX checkpoint at step 130,000, including the optimiser state used for continued pretraining.
 - [Hubble 8B](https://huggingface.co/allegrolab/hubble-8b-500b_toks-perturbed-hf/tree/cd918b81dc5f02198a47d49b3527cf95a81e4c82). Allegro Lab. Perturbed checkpoint trained on 500 billion tokens, including the inserted fictional biographies.

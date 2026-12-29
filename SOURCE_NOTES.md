@@ -12,7 +12,7 @@ We ran the full evaluation of a [one-pass gradient-difference edit](src/factual_
 - The edit failed the logit margin, answer loss and retained accuracy checks before recovery. Further training on the 120 retained facts raised target accuracy from 14.97% to 32.52% on the unlearned model and from 15.71% to 16.97% on the twin. The unlearned model gained 16.29 percentage points more than the twin (paired 90% interval 12.55 to 19.93).
 - Neither model triggered a damage warning on the eight required tests. Two supplementary tests, four-bit quantisation and magnitude pruning, triggered warnings.
 
-The [installation check](INSTALL_CHECK.md) gives commands for this configuration. The bundled Quick and Full reports come from earlier runs. The edited checkpoint matched, but the recovery settings and decision rule differ.
+The [installation check](INSTALL_CHECK.md) gives commands for this configuration. The `--legacy` Quick and Full reports come from earlier runs. The edited checkpoint matched, but the recovery settings and decision rule differ.
 
 ## What the package contains
 
@@ -34,7 +34,7 @@ Passing these tests cannot certify deletion. Reuse of the reference thresholds r
 
 ## Earlier reports and archived comparisons
 
-The `example` command reads two real gradient-difference recordings. The `demo` command uses constructed scores. The optional external P2 runner, `score` and archive replay also use the earlier procedure. The external runner requires [pinned source files](src/factual_unlearning/runner.py) and the original reference data. Under that procedure the original and packaged CUDA runners agreed on the edited checkpoint, 50 training trajectories, 13 paired estimates and interval endpoints for the gradient-difference example. The earlier scorer could exclude non-finite training steps and record the exclusions.
+The `example --legacy` command reads two earlier gradient-difference recordings. The `demo` command uses constructed scores. The optional external P2 runner, `score` and archive replay also use the earlier procedure. The external runner requires [pinned source files](src/factual_unlearning/runner.py) and the original reference data. Under that procedure the original and packaged CUDA runners agreed on the edited checkpoint, 50 training trajectories, 13 paired estimates and interval endpoints for the gradient-difference example. The earlier scorer could exclude non-finite training steps and record the exclusions.
 
 Use `assessment.decision` for the verdict. In earlier files, `summary.overall_pass` describes the original checks before the additional preservation and damage requirements. The loader preserves those results without inferring unmeasured gains. Archived tables can verify previous decisions without rerunning training. Input checks alone cannot establish the origin of an external archive.
 

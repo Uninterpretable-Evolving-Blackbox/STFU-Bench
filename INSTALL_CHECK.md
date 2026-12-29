@@ -14,7 +14,7 @@ factual-unlearning --version
 factual-unlearning example --out results/recorded
 ```
 
-Open `results/recorded.html`. The Quick and Full tabs show two recorded gradient-difference runs under the earlier recovery rule. This checks report rendering without downloading models. To try the report from a source checkout without installing dependencies, run `python3 quickstart.py`.
+Open `results/recorded.html`. Check that the recorded 0.2.0rc3 run shows eight required tests, five supplementary tests and a failed edit. This checks report rendering without downloading models. To try the report from a source checkout without installing dependencies, run `python3 quickstart.py`.
 
 ## 2. Check a live evaluation
 

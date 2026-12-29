@@ -21,7 +21,7 @@ For `probe`, `full` or any tier with `--diagnostics`, return a dense `GPTNeoXFor
 
 Use Linux with CUDA for `full`. Install the `full` extra and prepare the three checksum-verified upstream files as described in the [installation check](INSTALL_CHECK.md). The packaged runner performs eight required and five supplementary recovery tests. It uses stored reference-twin measurements, so the twin's weights are optional for this tier unless you enable diagnostics. The [protein protocol](PROTOCOL.md) explains which settings and thresholds apply.
 
-The bundled `example` replays recorded gradient-difference results under the earlier scoring rule. The `demo` command uses constructed summaries, and `replay` reads separately supplied tables. None calls your method. Selecting an external P2 checkout with `--runner` also selects the earlier recovery rule. Keep results from different protocols separate. See [source notes](SOURCE_NOTES.md).
+The `example` command replays the recorded 0.2.0rc3 gradient-difference evaluation. Use `example --legacy` for the 0.2.0rc2 recordings. The `demo` command uses constructed summaries, and `replay` reads separately supplied tables. None calls your method. Selecting an external P2 checkout with `--runner` also selects the earlier recovery rule. Keep results from different protocols separate. See [source notes](SOURCE_NOTES.md).
 
 ## Extra controls
 

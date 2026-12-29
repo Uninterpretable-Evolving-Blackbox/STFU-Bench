@@ -31,6 +31,11 @@ def main():
         "demo", help="Illustrative scores using the original thresholds. No downloads."
     )
     recorded = sub.add_parser("example", help="Read real gradient-difference results offline.")
+    recorded.add_argument(
+        "--legacy",
+        action="store_true",
+        help="Replay the earlier Quick and Full pair used in section 7 of the manuscript.",
+    )
     setup = sub.add_parser(
         "prepare", help="Stage verified inputs. Network access requires --download."
     )
@@ -129,7 +134,7 @@ def main():
         if a.command == "example":
             from .example import save_example
 
-            save_example(a.out, a.explain)
+            save_example(a.out, a.explain, legacy=a.legacy)
             return
         if a.command == "prepare":
             print(

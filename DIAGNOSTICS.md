@@ -2,7 +2,7 @@
 
 Start with the verdict and the coverage shown at the top of the report. Open a row to see the measurements behind it, or use `--explain` for confidence intervals and explanations in the terminal.
 
-This guide covers the **Set 2 fixed rule** (`set2-fixed-8-v1`). The [bundled Quick start recordings](#reading-older-results) use an earlier rule.
+This guide covers the **Set 2 fixed rule** (`set2-fixed-8-v1`). The default Quick start uses this rule. For the earlier Quick and Full reports, see [reading older results](#reading-older-results).
 
 ## What counts as failure
 
@@ -91,7 +91,7 @@ In one full gradient-difference run on a single RTX PRO 6000, the benchmark took
 
 ## Reading older results
 
-The bundled Quick start recordings, external P2 full runs (`--runner`) and [paired score imports](SCORES.md#historical-paired-scores) use the historical rule. The original sweeps selected settings separately for each model, using performance on one group of targets to choose settings for the other. A selection could include step zero. Eight recovery comparisons in the bundled Full recording triggered damage warnings on the reference twin.
+The recordings opened with `python3 quickstart.py --legacy`, external P2 full runs (`--runner`) and [paired score imports](SCORES.md#historical-paired-scores) use the historical rule. The original sweeps selected settings separately for each model, using performance on one group of targets to choose settings for the other. A selection could include step zero. Eight recovery comparisons in the bundled Full recording triggered damage warnings on the reference twin.
 
 These reports keep the original result in `summary` and the practical assessment in `assessment`. The latter uses the exploratory warnings described under [optional matched interventions](#optional-matched-interventions). Replaying a recording cannot supply measurements at new settings.
 

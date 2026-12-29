@@ -36,19 +36,25 @@ See [the worked examples](#what-the-evaluation-reveals) for two cases where targ
 
 ## Quick start
 
-To explore the results of [one pass of gradient difference](#what-the-evaluation-reveals), run the following command from the repository root with Python 3.10 or later. This replays a recorded evaluation and requires no additional packages, model downloads or GPU.
+From the repository root, run the following command with Python 3.10 or later. It replays a recorded **0.2.0rc3** evaluation without installing packages, downloading models or using a GPU.
 
 ```sh
 python3 quickstart.py
 ```
 
-Open `demo/report.html`. Target accuracy fell from **57.35% to 14.97%**, close to the reference twin’s **15.71%**. So why did the model fail?
+Open `demo/report.html`. After [one pass of gradient difference](#what-the-evaluation-reveals), target accuracy fell from **57.35% to 14.97%**, close to the reference twin’s **15.71%**. So why did the model fail?
 
-Select **Retained accuracy** to see how much other knowledge the model lost. Switch between **Quick** and **Full** to explore the recovery tests.
+- Under **Preservation after unlearning**, select **Retained accuracy**. Accuracy fell from 56.86% to 25.00%.
+- Under **Required recovery tests**, select **Retained facts**. Further training on retained facts alone raised target accuracy to 32.52% on the unlearned model and 16.97% on the twin.
 
-The recording uses the earlier scoring rule (0.2.0rc2). To evaluate the same edit with the current rule (0.2.0rc3), [run all 13 recovery tests](#run-all-13-recovery-tests).
+Use `python3 quickstart.py --explain` for more detail in the terminal. You can download the summary, detailed text and JSON from the report. To repeat the evaluation on a GPU, [run all 13 recovery tests](#run-all-13-recovery-tests).
 
-The terminal shows a summary. Use `python3 quickstart.py --explain` for confidence intervals and explanations. You can also download the summary, detailed text and JSON for either evaluation from the report.
+<details>
+<summary>Looking for the matched comparisons in §7 of the manuscript?</summary>
+
+Run `python3 quickstart.py --legacy` and open `demo/legacy.html`. The Quick and Full recordings use the earlier 0.2.0rc2 rule with optional diagnostics enabled. The edited weights in the Full recording match those in the current example. The recovery settings differ.
+
+</details>
 
 ## Run your method
 
@@ -305,7 +311,7 @@ The initial and probe evaluations can run on a CPU. The full evaluation currentl
 Our [full gradient-difference run](SOURCE_NOTES.md#rc3-verification) with version **0.2.0rc3** took **4 minutes 27 seconds** on a single NVIDIA RTX PRO 6000. This includes unlearning and all 13 recovery tests, with batch size four, stored reference measurements and optional diagnostics off. It excludes installation, downloads and preparation of the reference measurements.
 
 <details>
-<summary>Timings for the earlier Quick start example</summary>
+<summary>Timings for the earlier 0.2.0rc2 example</summary>
 
 These measurements used the earlier recovery procedure (0.2.0rc2), batch size 16 and the same GPU model. They do not estimate the cost of enabling optional diagnostics in 0.2.0rc3.
 

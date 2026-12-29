@@ -88,7 +88,7 @@ class ReportIntegrity(unittest.TestCase):
         self.assertEqual(output_path("v1.2.json", ".txt"), Path("v1.2.txt"))
         with tempfile.TemporaryDirectory() as folder, redirect_stdout(StringIO()):
             for stem in ("rate-0.1", "rate-0.2"):
-                save_example(Path(folder) / stem)
+                save_example(Path(folder) / stem, legacy=True)
             for stem in ("rate-0.1", "rate-0.2"):
                 for suffix in (".json", ".txt", ".html", "-quick.json", "-quick.txt"):
                     self.assertTrue((Path(folder) / (stem + suffix)).is_file())
