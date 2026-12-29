@@ -45,7 +45,7 @@ def score_last(model, texts, dev, layers=False):
             x[j, : len(s)] = torch.tensor(s)
             att[j, : len(s)] = 1
         o = model.gpt_neox(
-            input_ids=x.to(dev), attention_mask=att.to(dev), output_hidden_states=layers
+            input_ids=x.to(dev), attention_mask=att.to(dev), output_hidden_states=layers, use_cache=False
         )
         last = torch.tensor([len(s) - 1 for s in ids], device=dev)
         ar = torch.arange(len(ids), device=dev)
